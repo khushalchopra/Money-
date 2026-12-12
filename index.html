@@ -163,7 +163,7 @@ svg .s1{fill:var(--series-1)}svg .s2{fill:var(--series-2)}svg .selbg{fill:var(--
 <script>
 "use strict";
 const KEY = 'money.v1';
-const APP_VERSION = '9 (12 Dec 2026)';
+const APP_VERSION = '10 (12 Dec 2026)';
 const SPEND_CATS = ["Food and Dining","Groceries","Subscriptions","Work Tools","Bills and Utilities","Petrol and Car","Shopping","Health","Insurance","Entertainment","Travel","Personal Care","Trading","Bank and Card Fees","Gifts Given","Others"];
 const WORK_CATS = ["Video Editing","Account Work","Trading Profit","Other Work"];
 const INCOME_CATS = [...WORK_CATS,"Gift","Refund","Interest"];
@@ -364,10 +364,11 @@ function renderSettings(){
     <h2>Card due dates</h2>
     <div class="card">${S.accounts.filter(isCard).map(a=>{ const c = cardInfo(a); return `<button class="row" style="width:100%;text-align:left" data-cardset="${esc(a.name)}"><div class="l"><div class="t">${esc(a.name)}</div><div class="s">${c.billDay?`Bill on the ${ord(c.billDay)}, due on the ${ord(c.dueDay)}`:'Tap to set'}${c.limit?` · limit ${whole(c.limit)}`:''}</div></div><span class="mut">›</span></button>`; }).join('')}</div>
     <p class="note">A reminder shows on Home 5 days before a card bill is due.</p>
-    <h2>Account balances</h2>
-    <div class="card">${S.accounts.map(a=>`<button class="row" style="width:100%;text-align:left" data-fix="${esc(a.name)}">
-      <div class="l"><div class="t">${esc(a.name)}</div><div class="s">Tap to correct the balance</div></div><div class="num">${money(balance(a),true)}</div></button>`).join('')}</div>
-    <p class="note">If a balance doesn't match your bank app, tap it and enter the real number. Card dues are shown as negative.</p>
+    <h2>Accounts</h2>
+    <div class="card">${S.accounts.map(a=>`<button class="row" style="width:100%;text-align:left" data-acctedit="${esc(a.name)}">
+      <div class="l"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind)} · tap to edit</div></div><div class="num">${money(balance(a),true)}</div></button>`).join('')}</div>
+    <button class="btn sec" data-act="acctnew">Add an account</button>
+    <p class="note">Tap an account to correct its balance, rename it or remove it. Card dues are shown as negative.</p>
     ${(S.customIncome||[]).length+(S.customSpend||[]).length ? `<h2>Your own categories</h2><div class="card">${[...(S.customIncome||[]).map(c=>[c,'Income']),...(S.customSpend||[]).map(c=>[c,'Spending'])].map(([c,t])=>`<div class="row"><div class="l"><div class="t">${esc(c)}</div><div class="s">${t}</div></div><button class="link" style="color:var(--neg)" data-act="delcat" data-c="${esc(c)}">Remove</button></div>`).join('')}</div>` : ''}
     <h2>About</h2>
     <div class="card"><div class="row"><span>Transactions</span><span class="num mut">${S.tx.length}</span></div>
@@ -841,6 +842,34 @@ fileIn.addEventListener('change', async ()=>{
   try { importText(f.name, await f.text()); } catch(e){ alert('Could not load that file: ' + e.message); }
 });
 
+const ACCT_KINDS = [['Bank','Bank account'],['Cash','Cash'],['Savings','Savings (RD, FD, PPF…)'],['Investments','Investments (stocks, MF…)'],['Credit card','Credit card'],['Other','Other']];
+let acctDraft = null;
+// One sheet both adds an account and edits one: name, type and its balance right now.
+function openAccount(name){
+  const a = name ? S.accounts.find(x=>x.name===name) : null;
+  acctDraft = {orig: a ? a.name : null, kind: a ? a.kind : 'Savings'};
+  const used = a && S.tx.some(t=>t.acct===a.name || t.to===a.name);
+  const bal = a ? balance(a) : '';
+  openSheet(`<div class="grab"></div><div class="sheet-head"><button class="link" data-act="close">Cancel</button><b>${a?'Edit account':'New account'}</b><button class="link" data-act="acctsave">Save</button></div>
+    <div class="flabel">Name</div><div class="field"><input id="aname" placeholder="e.g. SBI FD, Groww, Paytm wallet" value="${a?esc(a.name):''}" autocomplete="off"></div>
+    <div class="flabel">Type</div><div class="chips">${ACCT_KINDS.map(([k,l])=>`<button class="chip ${acctDraft.kind===k?'on':''}" data-akind="${k}">${l}</button>`).join('')}</div>
+    <div class="flabel" id="abl">${acctDraft.kind==='Credit card'?'Amount you owe on it now (₹)':'Balance right now (₹)'}</div>
+    <div class="field"><input id="abal" inputmode="decimal" placeholder="0" value="${a ? (isCard(a) ? round2(-bal) : bal) : ''}"></div>
+    <button class="btn" data-act="acctsave">Save</button>
+    ${a ? (used ? '<p class="note">This account has transactions, so it can\'t be removed. You can rename it, or set its balance to 0.</p>' : '<button class="btn del" data-act="acctdel">Remove account</button>') : ''}`);
+}
+function saveAccount(){
+  const name = document.getElementById('aname').value.trim(), raw = parseFloat((document.getElementById('abal').value||'0').replace(/[,₹\s]/g,'').replace('−','-'))||0;
+  if (!name) return toast('Give it a name');
+  const clash = S.accounts.find(x=>x.name.toLowerCase()===name.toLowerCase() && x.name!==acctDraft.orig); if (clash) return toast('You already have an account with that name');
+  const want = acctDraft.kind==='Credit card' ? -Math.abs(raw) : raw;
+  let a = acctDraft.orig ? S.accounts.find(x=>x.name===acctDraft.orig) : null;
+  if (!a){ a = {name, kind:acctDraft.kind, base:0}; S.accounts.push(a); }
+  else if (a.name !== name){ for (const t of S.tx){ if (t.acct===a.name) t.acct = name; if (t.to===a.name) t.to = name; } if (S.lastAcct===a.name) S.lastAcct = name; if (S.cards && S.cards[a.name]){ S.cards[name] = S.cards[a.name]; delete S.cards[a.name]; } for (const p of S.plans) if (p.acct===a.name) p.acct = name; a.name = name; }
+  a.kind = acctDraft.kind;
+  a.base = round2((+a.base||0) + want - balance(a));
+  save(); closeSheet(); render(); toast(acctDraft.orig ? 'Account updated' : 'Account added');
+}
 function fixBalance(name){
   const a = S.accounts.find(x=>x.name===name); const cur = balance(a);
   const v = prompt(`Real balance of ${name} right now?${isCard(a)?'\n(For a card, enter what you owe as a negative number, e.g. -3200)':''}`, cur);
@@ -867,6 +896,8 @@ document.addEventListener('click', e=>{
   if (ds.seg){ trackSeg = ds.seg; renderTrack(); return; }
   if (ds.paycard){ const a = S.accounts.find(x=>x.name===ds.paycard); openEditor(null); draft.kind='transfer'; draft.to=a.name; draft.amt = round2(Math.max(0,-balance(a))); draft.desc = `${a.name} bill`; if (isCard(S.accounts.find(x=>x.name===draft.acct)||{})) draft.acct = (S.accounts.find(x=>!isCard(x))||{}).name; drawEditor(); return; }
   if (ds.cardset){ openCardSettings(ds.cardset); return; }
+  if (ds.acctedit){ openAccount(ds.acctedit); return; }
+  if (ds.akind){ acctDraft.kind = ds.akind; document.querySelectorAll('[data-akind]').forEach(b=>b.classList.toggle('on', b.dataset.akind===ds.akind)); document.getElementById('abl').textContent = ds.akind==='Credit card' ? 'Amount you owe on it now (₹)' : 'Balance right now (₹)'; return; }
   if (ds.insperiod){ ins.period = ds.insperiod; renderInsights(); return; }
   if (ds.inscat){ const P = periodRange(ins.period); filt = {q:'', month: P.from===P.to ? P.from : '', cat: ds.inscat, acct:''}; tab='activity'; window.scrollTo(0,0); render(); return; }
   if (ds.gotrack){ trackSeg = ds.gotrack; tab = 'track'; window.scrollTo(0,0); render(); return; }
@@ -884,6 +915,9 @@ document.addEventListener('click', e=>{
     case 'close': closeSheet(); break;
     case 'newcat': { readInputs(); const c = addCategory(draft.kind==='work'?'work':'spend'); if (c){ draft.cat = c; drawEditor(); } break; }
     case 'delcat': { const c = el.dataset.c; if (confirm(`Remove "${c}" from the list? Transactions already in it keep it.`)){ S.customIncome = (S.customIncome||[]).filter(x=>x!==c); S.customSpend = (S.customSpend||[]).filter(x=>x!==c); save(); render(); } break; }
+    case 'acctnew': openAccount(null); break;
+    case 'acctsave': saveAccount(); break;
+    case 'acctdel': if (confirm('Remove this account?')){ S.accounts = S.accounts.filter(x=>x.name!==acctDraft.orig); save(); closeSheet(); render(); toast('Account removed'); } break;
     case 'cardsave': { const n = id => parseInt(document.getElementById(id).value)||0; S.cards[el.dataset.c] = {limit:n('climit'), billDay:Math.min(31,n('cbill')), dueDay:Math.min(31,n('cdue'))}; save(); closeSheet(); render(); toast('Saved'); break; }
     case 'instable': ins.table = !ins.table; renderInsights(); break;
     case 'kinds': readInputs(); draft.kind = null; drawEditor(); break;
