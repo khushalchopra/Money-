@@ -120,17 +120,23 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 <script>
 "use strict";
 const KEY = 'money.v1';
-const DEFAULT_CATS = ["Food and Dining","Groceries","Petrol","Travel","Bills and Utilities","Shopping","Entertainment","Insurance","Personal Care","Gifts and Donation","Trading","Others","Video Editing","Account Work","Gift","Refund","Transfer"];
-const INCOME_CATS = ["Gift","Refund","Video Editing","Account Work","Others","Transfer"];
-const NOT_SPENDING = new Set(["Transfer"]);
+const SPEND_CATS = ["Food and Dining","Groceries","Subscriptions","Work Tools","Bills and Utilities","Petrol and Car","Shopping","Health","Insurance","Entertainment","Travel","Personal Care","Trading","Bank and Card Fees","Gifts Given","Others"];
+const INCOME_CATS = ["Video Editing","Account Work","Gift","Refund","Interest"];
+// Money that is neither spending nor income: lending to friends, savings, moving money between your own accounts.
+const NEUTRAL_CATS = ["Lending","Savings and Investments","Transfer"];
+const DEFAULT_CATS = [...SPEND_CATS, ...INCOME_CATS, ...NEUTRAL_CATS];
+const NOT_SPENDING = new Set(NEUTRAL_CATS);
+const RENAMED = {"Petrol":"Petrol and Car","Gifts and Donation":"Gifts Given"};
 const DEFAULT_ACCTS = [{name:'Bank',kind:'Bank',base:0},{name:'Cash',kind:'Cash',base:0},{name:'Credit card',kind:'Credit card',base:0}];
 
 /* ---------- storage ---------- */
 function blank(){return {app:'money',version:1,anchor:nowLocal(),accounts:DEFAULT_ACCTS.map(a=>({...a})),categories:[...DEFAULT_CATS],tx:[],lastBackup:null,lastAcct:'Bank'};}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.tx)return s;}catch(e){}return null;}
+function migrate(){ S.categories = [...DEFAULT_CATS]; for (const t of S.tx) if (RENAMED[t.cat]) t.cat = RENAMED[t.cat]; }
 let S = load() || blank();
 let firstRun = !load();
 function save(){localStorage.setItem(KEY, JSON.stringify(S));}
+migrate();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 
 /* ---------- helpers ---------- */
@@ -314,8 +320,7 @@ function openEditor(t){
   drawEditor(true);
 }
 function catsFor(type){
-  if (type==='Income') return INCOME_CATS.filter(c=>c!=='Transfer');
-  return S.categories.filter(c=>!['Gift','Refund','Video Editing','Account Work','Transfer'].includes(c));
+  return type==='Income' ? [...INCOME_CATS, 'Lending', 'Transfer'] : [...SPEND_CATS, 'Lending', 'Transfer'];
 }
 function drawEditor(focus){
   const d = draft, isT = d.type==='Transfer';
@@ -326,7 +331,8 @@ function drawEditor(focus){
     <div class="seg">${['Expense','Income','Transfer'].map(x=>`<button class="${d.type===x?'on':''}" data-type="${x}">${x}</button>`).join('')}</div>
     <div class="amt"><span>₹</span><input id="amt" inputmode="decimal" placeholder="0" value="${d.amt===''?'':d.amt}" autocomplete="off"></div>
     <div class="field"><input id="desc" placeholder="${isT?'Note (e.g. card bill)':'What was it? (e.g. Swiggy)'}" value="${esc(d.desc)}" autocomplete="off"></div>
-    ${isT?'':`<div class="flabel">Category</div><div class="chips">${cats.map(c=>`<button class="chip ${d.cat===c?'on':''}" data-cat-pick="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
+    ${isT?'':`<div class="flabel">Category</div><div class="chips">${cats.map(c=>`<button class="chip ${d.cat===c?'on':''}" data-cat-pick="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    ${NOT_SPENDING.has(d.cat)?`<p class="note">${d.cat==='Lending'?'Money lent to or paid back by a friend.':'Money passed through, e.g. bought for family and paid back.'} Not counted as ${d.type==='Income'?'income':'spending'}.</p>`:''}`}
     <div class="flabel">${isT?'From':d.type==='Income'?'Into':'Paid from'}</div><div class="chips">${acctChips(d.acct,'data-acct-pick')}</div>
     ${isT?`<div class="flabel">To</div><div class="chips">${acctChips(d.to,'data-to-pick',d.acct)}</div>`:''}
     <div class="flabel">When</div><div class="field"><input id="when" type="datetime-local" value="${d.date}"></div>
@@ -344,7 +350,7 @@ function saveDraft(){
   readInputs();
   const amt = Math.round(parseFloat(String(draft.amt).replace(/[,₹\s]/g,''))*100)/100;
   if (!(amt > 0)) return toast('Enter an amount');
-  if (draft.type==='Transfer'){ if (!draft.to) return toast('Pick where it went'); draft.cat = 'Transfer'; }
+  if (draft.type==='Transfer'){ if (!draft.to) return toast('Pick where it went'); const k = (S.accounts.find(a=>a.name===draft.to)||{}).kind; draft.cat = (k==='Savings'||k==='Investments') ? 'Savings and Investments' : 'Transfer'; }
   else { draft.to = ''; if (!draft.cat) return toast('Pick a category'); }
   const t = {...draft, amt, desc: draft.desc.trim()};
   if (t.id){ const i = S.tx.findIndex(x=>x.id===t.id); S.tx[i] = t; } else { t.id = uid(); t.live = true; S.tx.push(t); }
@@ -402,8 +408,11 @@ function importText(name, text){
     data = {...S, tx};
   }
   const n = data.tx.length;
-  if (!confirm(`Replace the data on this phone with ${n} transactions from "${name}"?`)) return;
-  S = {...blank(), ...data, lastBackup: S.lastBackup}; firstRun = false; sortTx(); save(); tab = 'home'; render(); toast(`Loaded ${n} transactions`);
+  // Keep entries added on this phone that the file doesn't have yet, so loading a new file never loses them.
+  const ids = new Set(data.tx.map(t=>t.id));
+  const keep = S.tx.filter(t=>t.live && !ids.has(t.id));
+  if (!confirm(`Load ${n} transactions from "${name}"?` + (keep.length ? `\n\n${keep.length} entr${keep.length===1?'y':'ies'} you added on this phone will be kept.` : ''))) return;
+  S = {...blank(), ...data, tx: data.tx.concat(keep), lastBackup: S.lastBackup}; migrate(); firstRun = false; sortTx(); save(); tab = 'home'; render(); toast(`Loaded ${n} transactions` + (keep.length ? `, kept ${keep.length} of yours` : ''));
 }
 const fileIn = document.getElementById('fileIn');
 fileIn.addEventListener('change', async ()=>{
