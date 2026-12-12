@@ -135,6 +135,7 @@ svg .s1{fill:var(--series-1)}svg .s2{fill:var(--series-2)}svg .selbg{fill:var(--
 <script>
 "use strict";
 const KEY = 'money.v1';
+const APP_VERSION = '5 (12 Dec 2026)';
 const SPEND_CATS = ["Food and Dining","Groceries","Subscriptions","Work Tools","Bills and Utilities","Petrol and Car","Shopping","Health","Insurance","Entertainment","Travel","Personal Care","Trading","Bank and Card Fees","Gifts Given","Others"];
 const INCOME_CATS = ["Video Editing","Account Work","Gift","Refund","Interest"];
 // Money that is neither spending nor income: lending, borrowing, savings, moving money between your own accounts.
@@ -334,6 +335,7 @@ function renderSettings(){
     <p class="note">If a balance doesn't match your bank app, tap it and enter the real number. Card dues are shown as negative.</p>
     <h2>About</h2>
     <div class="card"><div class="row"><span>Transactions</span><span class="num mut">${S.tx.length}</span></div>
+      <div class="row"><span>App version</span><span class="mut">${APP_VERSION}</span></div>
       <div class="row"><span>Works offline</span><span class="mut">${'serviceWorker' in navigator ? 'Yes' : 'No'}</span></div></div>
     <button class="btn del" data-act="wipe">Erase all data on this phone</button>`;
 }
@@ -819,7 +821,12 @@ document.addEventListener('click', e=>{
 
 if (postDue()) toast('EMI instalments added');
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if ('serviceWorker' in navigator){
+  // When a newer version of the app takes over, reload once to show it.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if (hadController && !sessionStorage.getItem('reloaded')){ sessionStorage.setItem('reloaded','1'); location.reload(); } });
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>{ r.update(); document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) r.update(); }); }).catch(()=>{});
+}
 </script>
 </body>
 </html>
