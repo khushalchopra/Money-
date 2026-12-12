@@ -98,6 +98,10 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .note{font-size:13px;color:var(--muted);margin:8px 4px 0}
 .warn{background:#fff4d6;color:#6b4e00;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:12px}
 @media (prefers-color-scheme:dark){.warn{background:#3a2f10;color:#f5d98b}}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kind{background:var(--card);border-radius:12px;padding:14px 12px;text-align:left;min-height:76px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow)}
+.kind b{font-size:15px;font-weight:600}.kind span{font-size:12.5px;color:var(--muted);line-height:1.3}
+.kind:active{background:var(--accent-soft)}
 .hide{display:none!important}
 </style>
 </head>
@@ -108,7 +112,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
   <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
   <button class="tab" data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Activity</button>
   <button class="fab" id="addBtn" aria-label="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-  <button class="tab" data-tab="months"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Months</button>
+  <button class="tab" data-tab="track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18.5 19c-.3-1.9-1.2-3.3-2.5-4.1"/></svg>Track</button>
   <button class="tab" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
 </nav>
 
@@ -122,17 +126,17 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 const KEY = 'money.v1';
 const SPEND_CATS = ["Food and Dining","Groceries","Subscriptions","Work Tools","Bills and Utilities","Petrol and Car","Shopping","Health","Insurance","Entertainment","Travel","Personal Care","Trading","Bank and Card Fees","Gifts Given","Others"];
 const INCOME_CATS = ["Video Editing","Account Work","Gift","Refund","Interest"];
-// Money that is neither spending nor income: lending to friends, savings, moving money between your own accounts.
-const NEUTRAL_CATS = ["Lending","Savings and Investments","Transfer"];
+// Money that is neither spending nor income: lending, borrowing, savings, moving money between your own accounts.
+const NEUTRAL_CATS = ["Lending","Borrowing","Savings and Investments","Transfer"];
 const DEFAULT_CATS = [...SPEND_CATS, ...INCOME_CATS, ...NEUTRAL_CATS];
 const NOT_SPENDING = new Set(NEUTRAL_CATS);
 const RENAMED = {"Petrol":"Petrol and Car","Gifts and Donation":"Gifts Given"};
 const DEFAULT_ACCTS = [{name:'Bank',kind:'Bank',base:0},{name:'Cash',kind:'Cash',base:0},{name:'Credit card',kind:'Credit card',base:0}];
 
 /* ---------- storage ---------- */
-function blank(){return {app:'money',version:1,anchor:nowLocal(),accounts:DEFAULT_ACCTS.map(a=>({...a})),categories:[...DEFAULT_CATS],tx:[],lastBackup:null,lastAcct:'Bank'};}
+function blank(){return {app:'money',version:1,anchor:nowLocal(),accounts:DEFAULT_ACCTS.map(a=>({...a})),categories:[...DEFAULT_CATS],tx:[],people:[],plans:[],lastBackup:null,lastAcct:'Bank'};}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.tx)return s;}catch(e){}return null;}
-function migrate(){ S.categories = [...DEFAULT_CATS]; for (const t of S.tx) if (RENAMED[t.cat]) t.cat = RENAMED[t.cat]; }
+function migrate(){ S.people = S.people||[]; S.plans = S.plans||[]; S.categories = [...DEFAULT_CATS]; for (const t of S.tx) if (RENAMED[t.cat]) t.cat = RENAMED[t.cat]; }
 let S = load() || blank();
 let firstRun = !load();
 function save(){localStorage.setItem(KEY, JSON.stringify(S));}
@@ -173,7 +177,10 @@ const isCard = a => a.kind === 'Credit card';
 function totals(){
   let have=0, dues=0;
   for (const a of S.accounts){ const b = balance(a); if (isCard(a)) dues -= b; else have += b; }
-  return {have, dues, net: have - dues};
+  // Net worth also counts money people owe you, money you owe, and EMI amounts still to be billed.
+  const ps = people().map(p=>owed(p.name)), owedToMe = ps.filter(v=>v>0).reduce((a,v)=>a+v,0), iOwe = ps.filter(v=>v<0).reduce((a,v)=>a-v,0);
+  const emiLeft = S.plans.reduce((a,p)=>a+planLeft(p).principal,0);
+  return {have, dues, owedToMe, iOwe, emiLeft, net: have - dues + owedToMe - iOwe - emiLeft};
 }
 function monthStats(k){
   let inc=0, out=0; const byCat = {};
@@ -191,7 +198,7 @@ const view = document.getElementById('view');
 
 function render(){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
-  ({home:renderHome, activity:renderActivity, months:renderMonths, settings:renderSettings})[tab]();
+  ({home:renderHome, activity:renderActivity, track:renderTrack, settings:renderSettings})[tab]();
 }
 
 function backupNudge(){
@@ -215,7 +222,7 @@ function renderHome(){
     <h1>Money</h1><p class="sub">${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</p>
     ${backupNudge()}
     <div class="card">
-      <div class="pad"><div class="label">Net worth</div><div class="big">${money(T.net)}</div></div>
+      <div class="pad"><div class="label">Net worth</div><div class="big">${money(T.net)}</div>${(T.owedToMe||T.iOwe||T.emiLeft)?`<div class="note" style="margin:4px 0 0">Counts ${[T.owedToMe?whole(T.owedToMe)+' owed to you':'',T.iOwe?whole(T.iOwe)+' you owe':'',T.emiLeft?whole(T.emiLeft)+' of EMIs still to pay':''].filter(Boolean).join(', ')}.</div>`:''}</div>
       <div class="split"><div><div class="label">You have</div><div class="v">${money(T.have)}</div></div>
       <div><div class="label">Card dues</div><div class="v ${T.dues>0?'neg':''}">${money(T.dues)}</div></div></div>
     </div>
@@ -224,6 +231,7 @@ function renderHome(){
       <div><div class="label">In</div><div class="v pos">${whole(M.inc)}</div></div>
       <div><div class="label">Spent</div><div class="v">${whole(M.out)}</div></div>
       <div><div class="label">Left</div><div class="v ${M.inc-M.out<0?'neg':''}">${whole(M.inc-M.out)}</div></div></div></div>
+    ${homeTrack()}
     <h2>Accounts</h2>
     <div class="card">${S.accounts.map(a=>{const b=balance(a);return `
       <button class="row" style="width:100%;text-align:left" data-acct="${esc(a.name)}"><div class="l"><div class="t">${esc(a.name)}</div><div class="s">${esc(a.kind)}</div></div>
@@ -237,10 +245,20 @@ function renderHome(){
     <div class="card">${S.tx.slice(0,6).map(txRow).join('') || '<div class="empty">No transactions yet.</div>'}</div>`;
 }
 
+function homeTrack(){
+  const ps = people().map(p=>owed(p.name)), owedToMe = ps.filter(v=>v>0).reduce((a,v)=>a+v,0), iOwe = ps.filter(v=>v<0).reduce((a,v)=>a-v,0);
+  const run = S.plans.filter(p=>planLeft(p).n>0), monthly = run.reduce((a,p)=>{ const x=schedule(p)[p.posted]; return a + x.principal + x.interest*(1+GST); },0);
+  if (!owedToMe && !iOwe && !run.length) return '';
+  return `<div class="card" style="margin-top:12px"><div class="split three" style="border-top:0">
+    <button style="text-align:left" data-gotrack="people"><div class="label">Owed to you</div><div class="v ${owedToMe?'pos':''}">${whole(owedToMe)}</div></button>
+    <button style="text-align:left" data-gotrack="people"><div class="label">You owe</div><div class="v ${iOwe?'neg':''}">${whole(iOwe)}</div></button>
+    <button style="text-align:left" data-gotrack="emis"><div class="label">EMIs/month</div><div class="v">${whole(monthly)}</div></button></div></div>`;
+}
+
 function txRow(t){
   const sign = t.type==='Income' ? '+' : t.type==='Expense' ? '−' : '';
   const cls = t.type==='Income' ? 'pos' : t.type==='Transfer' ? 'mut' : '';
-  const sub = t.type==='Transfer' ? `${esc(t.acct)} → ${esc(t.to||'?')}` : `${esc(t.cat)} · ${esc(t.acct)}`;
+  const sub = t.type==='Transfer' ? `${esc(t.acct)} → ${esc(t.to||'?')}` : `${esc(t.cat)}${t.person?' · '+esc(t.person):''} · ${esc(t.acct)}`;
   return `<button class="row" style="width:100%;text-align:left" data-tx="${t.id}">
     <div class="l"><div class="t">${esc(t.desc || t.cat || t.type)}</div><div class="s">${sub}</div></div>
     <div class="num ${cls}">${sign}${money(t.amt).replace('−','')}</div></button>`;
@@ -273,11 +291,11 @@ function renderActivity(){
   qi.addEventListener('input', e=>{ filt.q = e.target.value; const pos = e.target.selectionStart; renderActivity(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos,pos); });
 }
 
-function renderMonths(){
+function monthsHtml(){
   const months = [...new Set(S.tx.map(t=>monthKey(t.date)))];
   const stats = months.map(m=>[m, monthStats(m)]);
   const max = Math.max(1, ...stats.map(([,s])=>Math.max(s.out, s.inc)));
-  view.innerHTML = `<h1>Months</h1><p class="sub">Money in vs spent. Tap a month for details.</p>
+  return `<p class="sub" style="margin-top:4px">Money in vs spent. Tap a month for details.</p>
     <div class="card">${stats.map(([m,s])=>`
       <button class="row" style="width:100%;text-align:left;display:block" data-fmonth-go="${m}">
         <div style="display:flex;justify-content:space-between;align-items:baseline"><b>${monthName(m)}</b>
@@ -308,53 +326,251 @@ function renderSettings(){
     <button class="btn del" data-act="wipe">Erase all data on this phone</button>`;
 }
 
-/* ---------- add / edit sheet ---------- */
+/* ---------- people and EMIs ---------- */
+const round2 = x => Math.round(x*100)/100;
+const GST = 0.18;
+function people(){
+  const m = new Map(S.people.map(p=>[p.name,p]));
+  for (const t of S.tx) if (t.person && !m.has(t.person)) m.set(t.person,{name:t.person,rel:'Friend',opening:0});
+  return [...m.values()];
+}
+const isFamily = n => (S.people.find(p=>p.name===n)||{}).rel==='Family';
+// Positive: they owe you. Negative: you owe them.
+function owed(name){
+  const p = S.people.find(x=>x.name===name); let v = p ? (+p.opening||0) : 0;
+  for (const t of S.tx){ if (t.person!==name) continue;
+    if (t.cat==='Lending') v += t.type==='Expense' ? t.amt : -t.amt;
+    else if (t.cat==='Borrowing') v += t.type==='Income' ? -t.amt : t.amt; }
+  return round2(v);
+}
+function owedText(v){ return v>0.005 ? `owes you ${money(v)}` : v<-0.005 ? `you owe ${money(-v)}` : 'settled'; }
+function addPerson(){
+  const name = (prompt('Name?')||'').trim(); if (!name) return null;
+  if (!S.people.some(p=>p.name.toLowerCase()===name.toLowerCase())) S.people.push({name, rel: confirm(`Is ${name} family? (OK = family, Cancel = friend or other)`) ? 'Family' : 'Friend', opening:0});
+  save(); return S.people.find(p=>p.name.toLowerCase()===name.toLowerCase()).name;
+}
+function addMonths(iso, k){ const [y,m,d]=iso.slice(0,10).split('-').map(Number); const dt=new Date(y, m-1+k, 1); const last=new Date(dt.getFullYear(), dt.getMonth()+1, 0).getDate(); return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(Math.min(d,last))}`; }
+// Reducing-balance EMI, the way banks and card companies charge it. No-cost EMI: rate 0.
+function schedule(p){
+  const n = Math.max(1, Math.round(+p.months||1)), P = +p.principal||0, r = (+p.rate||0)/1200, out = []; let bal = P;
+  const emi = r ? P*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1) : P/n;
+  for (let i=0;i<n;i++){ const int = r ? bal*r : 0; const pr = i===n-1 ? bal : emi-int; bal -= pr; out.push({principal:round2(pr), interest:round2(int)}); }
+  return out;
+}
+function planCost(p){
+  const s = schedule(p), interest = s.reduce((a,x)=>a+x.interest,0), fee = +p.fee||0;
+  const extra = interest*(1+GST) + fee*(1+GST);
+  return {monthly: s.length ? s[0].principal + s[0].interest*(1+GST) : 0, interest, fee, extra, total:(+p.principal||0)+extra};
+}
+function planLeft(p){ const s = schedule(p); const left = p.stopped ? [] : s.slice(p.posted); return {n:left.length, principal: left.reduce((a,x)=>a+x.principal,0), next: left.length ? addMonths(p.first, p.posted) : null}; }
+// Adds each instalment as a transaction once its date has come.
+function postDue(){
+  const today = nowLocal().slice(0,10); let n = 0;
+  for (const p of S.plans){ if (p.stopped) continue; const s = schedule(p);
+    while (p.posted < s.length){ const due = addMonths(p.first, p.posted); if (due > today) break;
+      const i = p.posted, no = (p.offset||0)+i+1, tot = p.total || ((p.offset||0)+s.length);
+      S.tx.push({id:uid(), date:due+'T12:00', desc:`${p.item} – EMI ${no} of ${tot}`, cat:p.cat, type:'Expense', amt:s[i].principal, acct:p.acct, to:'', tags:'emi', person:'', live:true, plan:p.id});
+      if (s[i].interest > 0) S.tx.push({id:uid(), date:due+'T12:01', desc:`${p.item} – EMI interest + GST`, cat:'Bank and Card Fees', type:'Expense', amt:round2(s[i].interest*(1+GST)), acct:p.acct, to:'', tags:'emi', person:'', live:true, plan:p.id});
+      p.posted++; n++; } }
+  if (n){ sortTx(); save(); }
+  return n;
+}
+
+/* ---------- add / edit ---------- */
 const scrim = document.getElementById('scrim'), sheet = document.getElementById('sheet'), inner = document.getElementById('sheetInner');
 function openSheet(html){ inner.innerHTML = html; scrim.style.display='block'; requestAnimationFrame(()=>{scrim.classList.add('show');sheet.classList.add('show');}); }
 function closeSheet(){ scrim.classList.remove('show'); sheet.classList.remove('show'); setTimeout(()=>{scrim.style.display='none';inner.innerHTML='';},250); }
 scrim.addEventListener('click', closeSheet);
 
+const KINDS = [
+  {k:'spend',    t:'Spent',                    s:'Food, shopping, bills…'},
+  {k:'work',     t:'Got paid for work',        s:'Video editing, accounts'},
+  {k:'family',   t:'Money from family',        s:'A gift, or paying you back'},
+  {k:'otherin',  t:'Refund or interest',       s:'Money back, bank interest'},
+  {k:'lend',     t:'Lent or paid for someone', s:'They will pay you back'},
+  {k:'payback',  t:'Someone paid me back',     s:'Clears what they owe'},
+  {k:'borrow',   t:'Borrowed money',           s:'You will pay it back'},
+  {k:'repay',    t:'Paid back what I owe',     s:'Clears what you owe'},
+  {k:'emi',      t:'Bought on EMI',            s:'No-cost, or with interest'},
+  {k:'transfer', t:'Moved money',              s:'Card bill, RD, own accounts'},
+];
+const KIND_TYPE = {spend:'Expense', work:'Income', family:'Income', otherin:'Income', lend:'Expense', payback:'Income', borrow:'Income', repay:'Expense', transfer:'Transfer'};
+const NEEDS_PERSON = new Set(['family','lend','payback','borrow','repay']);
+function kindOf(t){
+  if (t.type==='Transfer') return 'transfer';
+  if (t.cat==='Lending') return t.type==='Expense' ? 'lend' : 'payback';
+  if (t.cat==='Borrowing') return t.type==='Income' ? 'borrow' : 'repay';
+  if (t.type==='Income'){ if (['Video Editing','Account Work'].includes(t.cat)) return 'work'; if (t.person && isFamily(t.person) && ['Gift','Refund'].includes(t.cat)) return 'family'; return 'otherin'; }
+  return 'spend';
+}
+const CATS_FOR = {spend: SPEND_CATS, work: ['Video Editing','Account Work'], otherin: ['Refund','Interest','Gift','Transfer']};
+
 let draft = null;
 function openEditor(t){
-  draft = t ? {...t} : {id:null, date:nowLocal(), desc:'', cat:'', type:'Expense', amt:'', acct:(S.accounts.some(x=>x.name===S.lastAcct)?S.lastAcct:(S.accounts[0]||{}).name)||'', to:'', tags:''};
+  const acct = (S.accounts.some(x=>x.name===S.lastAcct)?S.lastAcct:(S.accounts[0]||{}).name)||'';
+  draft = t ? {...t, kind: kindOf(t)} : {id:null, kind:null, date:nowLocal(), desc:'', cat:'', type:'', amt:'', acct, to:'', person:'', tags:'',
+    months:6, emiType:'nocost', rate:'', fee:'', first:addMonths(nowLocal(),1)};
   drawEditor(true);
 }
-function catsFor(type){
-  return type==='Income' ? [...INCOME_CATS, 'Lending', 'Transfer'] : [...SPEND_CATS, 'Lending', 'Transfer'];
+const chip = (on, attr, val, label) => `<button class="chip ${on?'on':''}" ${attr}="${esc(val)}">${esc(label ?? val)}</button>`;
+function acctChips(sel, attr, skip, cardsFirst){
+  let list = S.accounts.filter(a=>a.name!==skip);
+  if (cardsFirst) list = [...list.filter(isCard), ...list.filter(a=>!isCard(a))];
+  return list.map(a=>chip(sel===a.name, attr, a.name)).join('');
 }
 function drawEditor(focus){
-  const d = draft, isT = d.type==='Transfer';
-  const cats = catsFor(d.type); if (d.cat && !cats.includes(d.cat) && !isT) cats.push(d.cat);
-  const acctChips = (sel, attr, skip) => S.accounts.filter(a=>a.name!==skip).map(a=>`<button class="chip ${sel===a.name?'on':''}" ${attr}="${esc(a.name)}">${esc(a.name)}</button>`).join('');
-  const html = `<div class="grab"></div>
-    <div class="sheet-head"><button class="link" data-act="close">Cancel</button><b>${d.id?'Edit':'New'}</b><button class="link" data-act="savetx">Save</button></div>
-    <div class="seg">${['Expense','Income','Transfer'].map(x=>`<button class="${d.type===x?'on':''}" data-type="${x}">${x}</button>`).join('')}</div>
-    <div class="amt"><span>₹</span><input id="amt" inputmode="decimal" placeholder="0" value="${d.amt===''?'':d.amt}" autocomplete="off"></div>
-    <div class="field"><input id="desc" placeholder="${isT?'Note (e.g. card bill)':'What was it? (e.g. Swiggy)'}" value="${esc(d.desc)}" autocomplete="off"></div>
-    ${isT?'':`<div class="flabel">Category</div><div class="chips">${cats.map(c=>`<button class="chip ${d.cat===c?'on':''}" data-cat-pick="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-    ${NOT_SPENDING.has(d.cat)?`<p class="note">${d.cat==='Lending'?'Money lent to or paid back by a friend.':'Money passed through, e.g. bought for family and paid back.'} Not counted as ${d.type==='Income'?'income':'spending'}.</p>`:''}`}
-    <div class="flabel">${isT?'From':d.type==='Income'?'Into':'Paid from'}</div><div class="chips">${acctChips(d.acct,'data-acct-pick')}</div>
-    ${isT?`<div class="flabel">To</div><div class="chips">${acctChips(d.to,'data-to-pick',d.acct)}</div>`:''}
-    <div class="flabel">When</div><div class="field"><input id="when" type="datetime-local" value="${d.date}"></div>
-    <button class="btn" data-act="savetx">Save</button>
-    ${d.id?'<button class="btn del" data-act="deltx">Delete</button>':''}`;
+  const d = draft;
+  const head = (title, left) => `<div class="grab"></div><div class="sheet-head">${left}<b>${title}</b>${d.kind?'<button class="link" data-act="savetx">Save</button>':'<span style="width:44px"></span>'}</div>`;
+  let html;
+  if (!d.kind){
+    html = head('What happened?', '<button class="link" data-act="close">Cancel</button>') +
+      `<div class="kinds">${KINDS.map(x=>`<button class="kind" data-kind="${x.k}"><b>${x.t}</b><span>${x.s}</span></button>`).join('')}</div>`;
+  } else {
+    const K = KINDS.find(x=>x.k===d.kind), back = d.id ? '<button class="link" data-act="close">Cancel</button>' : '<button class="link" data-act="kinds">‹ Back</button>';
+    html = head(d.id ? 'Edit' : K.t, back) + (d.kind==='emi' ? emiForm() : txForm());
+    if (d.id) html += '<button class="btn del" data-act="deltx">Delete</button>';
+  }
   if (sheet.classList.contains('show')) inner.innerHTML = html; else openSheet(html);
-  const ai = document.getElementById('amt'); const fit = () => ai.style.width = Math.max(1, (ai.value||ai.placeholder).length) + 0.6 + 'ch'; fit(); ai.addEventListener('input', fit);
-  if (focus && !d.id) setTimeout(()=>{const a=document.getElementById('amt'); a && a.focus();}, 280);
+  const ai = document.getElementById('amt');
+  if (ai){ const fit = () => ai.style.width = Math.max(1, (ai.value||ai.placeholder).length) + 0.6 + 'ch'; fit(); ai.addEventListener('input', ()=>{ fit(); if (d.kind==='emi'){ readInputs(); updatePreview(); } }); }
+  for (const id of ['rate','fee','monthsN']) { const el = document.getElementById(id); if (el) el.addEventListener('input', ()=>{ readInputs(); updatePreview(); }); }
+  if (focus && !d.id && d.kind) setTimeout(()=>{const a=document.getElementById('amt'); a && a.focus();}, 280);
+}
+function amountField(){ return `<div class="amt"><span>₹</span><input id="amt" inputmode="decimal" placeholder="0" value="${d_amt()}" autocomplete="off"></div>`; }
+const d_amt = () => draft.amt===''||draft.amt==null ? '' : draft.amt;
+function personChips(filterFn){
+  const list = people().filter(filterFn || (()=>true));
+  return `<div class="chips">${list.map(p=>{ const v = owed(p.name); const extra = ['lend','payback','borrow','repay'].includes(draft.kind) && Math.abs(v)>0.005 ? ` · ${v>0?'owes '+whole(v):'you owe '+whole(-v)}` : '';
+    return chip(draft.person===p.name, 'data-person-pick', p.name, p.name+extra); }).join('')}<button class="chip" data-act="newperson">+ Someone new</button></div>`;
+}
+function txForm(){
+  const d = draft, k = d.kind;
+  const into = KIND_TYPE[k]==='Income';
+  let f = amountField();
+  if (NEEDS_PERSON.has(k)){
+    const label = {family:'From', lend:'To whom', payback:'Who paid you back', borrow:'From whom', repay:'To whom'}[k];
+    const filt = k==='family' ? (p=>p.rel==='Family') : k==='payback' ? (p=>p.rel!=='Family'||owed(p.name)>0) : null;
+    f += `<div class="flabel">${label}</div>` + personChips(filt);
+    if (d.person && k!=='family'){
+      const now = owed(d.person), amt = parseFloat(String(d.amt).replace(/[,₹\s]/g,''))||0;
+      const after = now + ({lend:amt, payback:-amt, borrow:-amt, repay:amt}[k]);
+      f += `<p class="note">${esc(d.person)} ${owedText(now)} now${amt?` → after this: ${owedText(after)}`:''}.</p>`;
+    }
+  }
+  if (k==='family') f += `<div class="flabel">Is it</div><div class="chips">${chip(d.cat!=='Refund','data-cat-pick','Gift','A gift')}${chip(d.cat==='Refund','data-cat-pick','Refund','Paying me back for something')}</div>`;
+  if (CATS_FOR[k]) f += `<div class="flabel">Category</div><div class="chips">${CATS_FOR[k].map(c=>chip(d.cat===c,'data-cat-pick',c, c==='Gift'?'Gift (not family)':c==='Transfer'?'Passed through':c)).join('')}</div>`;
+  const ph = {spend:'What was it? (e.g. Swiggy)', work:'From whom? (e.g. Fiverr)', family:d.cat==='Refund'?'For what? (e.g. phone)':'Note (optional)', otherin:'From where? (e.g. Amazon)', lend:'What for? (e.g. ads, cash)', payback:'Note (optional)', borrow:'What for? (optional)', repay:'Note (optional)', transfer:'Note (e.g. card bill)'}[k];
+  f += `<div class="field" style="margin-top:12px"><input id="desc" placeholder="${ph}" value="${esc(d.desc)}" autocomplete="off"></div>`;
+  if (k==='transfer'){
+    f += `<div class="flabel">From</div><div class="chips">${acctChips(d.acct,'data-acct-pick')}</div><div class="flabel">To</div><div class="chips">${acctChips(d.to,'data-to-pick',d.acct)}</div>`;
+  } else f += `<div class="flabel">${into?'Into':'Paid from'}</div><div class="chips">${acctChips(d.acct,'data-acct-pick')}</div>`;
+  f += `<div class="flabel">When</div><div class="field"><input id="when" type="datetime-local" value="${d.date}"></div><button class="btn" data-act="savetx">Save</button>`;
+  return f;
+}
+function emiForm(){
+  const d = draft;
+  let f = amountField().replace('placeholder="0"','placeholder="Price"');
+  f += `<div class="field"><input id="desc" placeholder="What did you buy? (e.g. iPhone)" value="${esc(d.desc)}" autocomplete="off"></div>`;
+  f += `<div class="flabel">EMI type</div><div class="chips">${chip(d.emiType==='nocost','data-emitype','nocost','No-cost EMI')}${chip(d.emiType==='interest','data-emitype','interest','With interest')}</div>`;
+  if (d.emiType==='interest') f += `<div class="field" style="margin-top:10px"><input id="rate" inputmode="decimal" placeholder="Interest rate, % a year (e.g. 16)" value="${esc(d.rate)}"></div>`;
+  f += `<div class="flabel">How many months</div><div class="chips">${[3,6,9,12,18,24].map(m=>chip(+d.months===m,'data-months',m,m+' months')).join('')}</div>
+    <div class="field" style="margin-top:10px"><input id="monthsN" inputmode="numeric" placeholder="Other number of months" value="${[3,6,9,12,18,24].includes(+d.months)?'':esc(d.months)}"></div>`;
+  f += `<div class="field"><input id="fee" inputmode="decimal" placeholder="Processing fee ₹ (if any, e.g. 299)" value="${esc(d.fee)}"></div>`;
+  f += `<div class="flabel">Category</div><div class="chips">${SPEND_CATS.map(c=>chip(d.cat===c,'data-cat-pick',c)).join('')}</div>`;
+  f += `<div class="flabel">On which card or account</div><div class="chips">${acctChips(d.acct,'data-acct-pick',null,true)}</div>`;
+  f += `<div class="flabel">First instalment on</div><div class="field"><input id="first" type="date" value="${d.first}"></div>`;
+  f += `<div class="card pad" id="preview" style="margin-top:12px"></div><button class="btn" data-act="savetx">Save EMI</button>`;
+  setTimeout(updatePreview, 0);
+  return f;
+}
+function draftPlan(){ const d = draft; return {principal: parseFloat(String(d.amt).replace(/[,₹\s]/g,''))||0, rate: d.emiType==='interest' ? (parseFloat(d.rate)||0) : 0, months: +d.months||0, fee: parseFloat(d.fee)||0}; }
+function updatePreview(){
+  const el = document.getElementById('preview'); if (!el) return; const p = draftPlan();
+  if (!(p.principal>0) || !(p.months>0)){ el.innerHTML = '<span class="mut">Enter the price and months to see what you will pay.</span>'; return; }
+  const c = planCost(p);
+  el.innerHTML = `<div class="label">You will pay</div><div class="big" style="font-size:28px">${money(c.monthly)} <span class="mut" style="font-size:16px;font-weight:500">a month × ${p.months}</span></div>
+    <div class="note" style="margin:6px 0 0">${c.extra>0.5 ? `Extra cost: <b>${money(c.extra)}</b> (${c.interest?`interest ${money(c.interest)}, `:''}${c.fee?`fee ${money(c.fee)}, `:''}GST ${money((c.interest+c.fee)*GST)}). Total ${money(c.total)}.` : 'No extra cost: you pay just the price.'}
+    ${draft.emiType==='nocost'?'<br>On many cards, no-cost EMI still adds GST on the bank’s interest. If your statement shows it, edit the EMI to add it.':''}</div>`;
 }
 function readInputs(){
-  const a = document.getElementById('amt'); if (!a) return;
-  draft.amt = a.value; draft.desc = document.getElementById('desc').value; draft.date = document.getElementById('when').value || draft.date;
+  const g = id => document.getElementById(id);
+  if (g('amt')) draft.amt = g('amt').value; if (g('desc')) draft.desc = g('desc').value; if (g('when')) draft.date = g('when').value || draft.date;
+  if (g('rate')) draft.rate = g('rate').value; if (g('fee')) draft.fee = g('fee').value; if (g('first')) draft.first = g('first').value || draft.first;
+  if (g('monthsN') && g('monthsN').value) draft.months = g('monthsN').value;
 }
 function saveDraft(){
-  readInputs();
-  const amt = Math.round(parseFloat(String(draft.amt).replace(/[,₹\s]/g,''))*100)/100;
+  readInputs(); const d = draft, k = d.kind;
+  const amt = round2(parseFloat(String(d.amt).replace(/[,₹\s]/g,'')));
   if (!(amt > 0)) return toast('Enter an amount');
-  if (draft.type==='Transfer'){ if (!draft.to) return toast('Pick where it went'); const k = (S.accounts.find(a=>a.name===draft.to)||{}).kind; draft.cat = (k==='Savings'||k==='Investments') ? 'Savings and Investments' : 'Transfer'; }
-  else { draft.to = ''; if (!draft.cat) return toast('Pick a category'); }
-  const t = {...draft, amt, desc: draft.desc.trim()};
-  if (t.id){ const i = S.tx.findIndex(x=>x.id===t.id); S.tx[i] = t; } else { t.id = uid(); t.live = true; S.tx.push(t); }
+  if (k==='emi') return saveEmi(amt);
+  if (NEEDS_PERSON.has(k) && !d.person) return toast('Pick a person');
+  let cat = d.cat, type = KIND_TYPE[k], to = '';
+  if (k==='transfer'){ if (!d.to) return toast('Pick where it went'); to = d.to; const kk = (S.accounts.find(a=>a.name===d.to)||{}).kind; cat = (kk==='Savings'||kk==='Investments') ? 'Savings and Investments' : 'Transfer'; }
+  else if (k==='lend'||k==='payback') cat = 'Lending';
+  else if (k==='borrow'||k==='repay') cat = 'Borrowing';
+  else if (k==='family') cat = d.cat==='Refund' ? 'Refund' : 'Gift';
+  else if (!cat || !(CATS_FOR[k]||[]).includes(cat)) return toast('Pick a category');
+  let desc = d.desc.trim();
+  if (!desc && d.person) desc = {family: cat==='Refund'?`${d.person} paid me back`:`${d.person} – gift`, lend:`Lent to ${d.person}`, payback:`${d.person} paid back`, borrow:`Borrowed from ${d.person}`, repay:`Paid back ${d.person}`}[k] || '';
+  const t = {id:d.id, date:d.date, desc, cat, type, amt, acct:d.acct, to, person: NEEDS_PERSON.has(k) ? d.person : (d.person||''), tags:d.tags||'', live:d.live, plan:d.plan};
+  if (t.id){ const i = S.tx.findIndex(x=>x.id===t.id); S.tx[i] = {...S.tx[i], ...t}; } else { t.id = uid(); t.live = true; S.tx.push(t); }
   S.lastAcct = t.acct; sortTx(); save(); closeSheet(); render(); toast('Saved');
+}
+function saveEmi(amt){
+  const d = draft; if (!d.desc.trim()) return toast('What did you buy?'); if (!d.cat) return toast('Pick a category'); if (!d.acct) return toast('Pick the card');
+  const p = {id:uid(), item:d.desc.trim(), cat:d.cat, acct:d.acct, ...draftPlan(), first:d.first, posted:0};
+  if (!(p.months>0)) return toast('How many months?'); if (d.emiType==='interest' && !(p.rate>0)) return toast('Enter the interest rate');
+  S.plans.push(p);
+  if (p.fee > 0) S.tx.push({id:uid(), date:nowLocal(), desc:`${p.item} – EMI processing fee + GST`, cat:'Bank and Card Fees', type:'Expense', amt:round2(p.fee*(1+GST)), acct:p.acct, to:'', tags:'emi', person:'', live:true, plan:p.id});
+  S.lastAcct = p.acct; postDue(); sortTx(); save(); closeSheet(); tab='track'; trackSeg='emis'; render(); toast('EMI saved');
+}
+
+/* ---------- Track: people, EMIs, months ---------- */
+let trackSeg = 'people';
+function renderTrack(){
+  const seg = `<div class="seg" style="margin-top:6px">${[['people','People'],['emis','EMIs'],['months','Months']].map(([k,l])=>`<button class="${trackSeg===k?'on':''}" data-seg="${k}">${l}</button>`).join('')}</div>`;
+  let body = '';
+  if (trackSeg==='people'){
+    const ps = people().map(p=>({...p, v:owed(p.name)}));
+    const owedToMe = ps.filter(p=>p.v>0).reduce((a,p)=>a+p.v,0), iOwe = ps.filter(p=>p.v<0).reduce((a,p)=>a-p.v,0);
+    body = `<div class="card"><div class="split" style="border-top:0"><div><div class="label">People owe you</div><div class="v pos">${money(owedToMe)}</div></div><div><div class="label">You owe</div><div class="v ${iOwe>0?'neg':''}">${money(iOwe)}</div></div></div></div>
+      ${['Friend','Family'].map(rel=>{ const list = ps.filter(p=>(p.rel||'Friend')===rel).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)); if (!list.length) return '';
+        return `<h2>${rel==='Family'?'Family':'Friends and others'}</h2><div class="card">${list.map(p=>`<button class="row" style="width:100%;text-align:left" data-person="${esc(p.name)}"><div class="l"><div class="t">${esc(p.name)}</div><div class="s">${owedText(p.v)}</div></div><div class="num ${p.v>0?'pos':p.v<0?'neg':'mut'}">${Math.abs(p.v)>0.005?money(Math.abs(p.v)):'✓'}</div></button>`).join('')}</div>`; }).join('')}
+      <button class="btn sec" data-act="newperson">Add a person</button>`;
+  } else if (trackSeg==='emis'){
+    const run = S.plans.filter(p=>planLeft(p).n>0), done = S.plans.filter(p=>planLeft(p).n===0);
+    const monthly = run.reduce((a,p)=>{ const s=schedule(p)[p.posted]; return a + s.principal + s.interest*(1+GST); },0);
+    body = `<div class="card"><div class="split" style="border-top:0"><div><div class="label">EMIs a month</div><div class="v">${money(monthly)}</div></div><div><div class="label">Still to pay</div><div class="v">${money(run.reduce((a,p)=>a+planLeft(p).principal,0))}</div></div></div></div>
+      <h2>Running</h2><div class="card">${run.map(planRow).join('') || '<div class="empty">No EMIs running. Add one with + → Bought on EMI.</div>'}</div>
+      ${done.length?`<h2>Finished</h2><div class="card">${done.map(planRow).join('')}</div>`:''}`;
+  } else body = monthsHtml();
+  view.innerHTML = `<h1>Track</h1>${seg}${body}`;
+}
+function planRow(p){
+  const L = planLeft(p), s = schedule(p), nx = s[p.posted], tot = p.total || ((p.offset||0)+s.length);
+  const sub = L.n ? `${money(nx.principal + nx.interest*(1+GST))}/month · ${L.n} of ${tot} left · next ${new Date(L.next+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})}` : 'Finished';
+  return `<button class="row" style="width:100%;text-align:left" data-plan="${p.id}"><div class="l"><div class="t">${esc(p.item)}</div><div class="s" style="white-space:normal">${esc(p.acct)} · ${p.rate?p.rate+'%':'no-cost'} · ${sub}</div></div><div class="num">${L.n?money(L.principal):'✓'}</div></button>`;
+}
+function openPerson(name){
+  const v = owed(name), list = S.tx.filter(t=>t.person===name);
+  openSheet(`<div class="grab"></div><div class="sheet-head"><span style="width:44px"></span><b>${esc(name)}</b><button class="link" data-act="close">Done</button></div>
+    <div class="card pad"><div class="label">${isFamily(name)?'Family':'Friend'}</div><div class="big" style="font-size:26px">${owedText(v)}</div>
+    <button class="link" data-adjust="${esc(name)}">Not right? Set what they owe now</button></div>
+    <h2>${list.length} transactions</h2><div class="card">${list.slice(0,200).map(txRow).join('') || '<div class="empty">None yet.</div>'}</div>`);
+}
+function adjustPerson(name){
+  const v = owed(name); const ans = prompt(`How much does ${name} owe you right now?\n(Enter a negative number if you owe ${name}.)`, v);
+  if (ans===null) return; const n = parseFloat(String(ans).replace(/[,₹\s]/g,'').replace('−','-')); if (isNaN(n)) return toast('Not a number');
+  let p = S.people.find(x=>x.name===name); if (!p){ p = {name, rel:'Friend', opening:0}; S.people.push(p); }
+  p.opening = round2((+p.opening||0) + n - v); save(); openPerson(name); render(); toast('Updated');
+}
+function openPlan(id){
+  const p = S.plans.find(x=>x.id===id); if (!p) return; const s = schedule(p), c = planCost(p);
+  openSheet(`<div class="grab"></div><div class="sheet-head"><span style="width:44px"></span><b>EMI</b><button class="link" data-act="close">Done</button></div>
+    <div class="card pad"><div class="t" style="font-weight:600">${esc(p.item)}</div><div class="note" style="margin:4px 0 0">${esc(p.acct)} · ${p.rate?p.rate+'% a year':'No-cost'} · ${money(+p.principal)} over ${s.length} months${p.offset?` (after ${p.offset} paid earlier)`:''}</div>
+    <div class="note">${c.extra>0.5?`Extra cost: ${money(c.extra)} in interest, fees and GST.`:'No extra cost.'}</div></div>
+    <h2>Instalments</h2><div class="card">${s.map((x,i)=>`<div class="row"><div class="l"><div class="t">${new Date(addMonths(p.first,i)+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div><div class="s">${i<p.posted?'Paid (added to activity)':p.stopped?'Stopped':'Upcoming'}${x.interest?` · interest ${money(x.interest)}`:''}</div></div><div class="num ${i<p.posted?'mut':''}">${money(x.principal + x.interest*(1+GST))}</div></div>`).join('')}</div>
+    <button class="btn del" data-delplan="${p.id}">Stop this EMI (paid off early or cancelled)</button>`);
 }
 
 /* ---------- import / export ---------- */
@@ -373,8 +589,8 @@ async function doBackup(){
 }
 function csvCell(v){ v = String(v ?? ''); return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; }
 async function doCsv(){
-  const rows = [['Date','Description','Category','Type','Amount','Account','To account','Tags','Id']]
-    .concat(S.tx.map(t=>[t.date.replace('T',' '), t.desc, t.cat, t.type, t.amt, t.acct, t.to, t.tags, t.id]));
+  const rows = [['Date','Description','Category','Type','Amount','Account','To account','Tags','Person','Id']]
+    .concat(S.tx.map(t=>[t.date.replace('T',' '), t.desc, t.cat, t.type, t.amt, t.acct, t.to, t.tags, t.person||'', t.id]));
   await shareFile(`money-${stamp()}.csv`, rows.map(r=>r.map(csvCell).join(',')).join('\n'), 'text/csv');
 }
 function parseCsv(text){
@@ -404,7 +620,7 @@ function importText(name, text){
     const tx = rows.map((r,i)=>({ id: (col('id')>=0 && r[col('id')]) || 'c'+i+Date.now().toString(36),
       date: parseDate(r[col('date')]||''), desc: r[col('description')]||r[col('note')]||'', cat: r[col('category')]||'',
       type: (r[col('type')]||'Expense').trim(), amt: Math.abs(parseFloat((r[col('amount')]||'').replace(/[,₹\s]/g,''))),
-      acct: r[col('account')]||'', to: r[col('to account')]||'', tags: r[col('tags')]||'' })).filter(t=>t.date && t.amt>0);
+      acct: r[col('account')]||'', to: r[col('to account')]||'', tags: r[col('tags')]||'', person: r[col('person')]||'' })).filter(t=>t.date && t.amt>0);
     data = {...S, tx};
   }
   const n = data.tx.length;
@@ -412,7 +628,7 @@ function importText(name, text){
   const ids = new Set(data.tx.map(t=>t.id));
   const keep = S.tx.filter(t=>t.live && !ids.has(t.id));
   if (!confirm(`Load ${n} transactions from "${name}"?` + (keep.length ? `\n\n${keep.length} entr${keep.length===1?'y':'ies'} you added on this phone will be kept.` : ''))) return;
-  S = {...blank(), ...data, tx: data.tx.concat(keep), lastBackup: S.lastBackup}; migrate(); firstRun = false; sortTx(); save(); tab = 'home'; render(); toast(`Loaded ${n} transactions` + (keep.length ? `, kept ${keep.length} of yours` : ''));
+  S = {...blank(), ...data, tx: data.tx.concat(keep), people: data.people || S.people, plans: data.plans || S.plans, lastBackup: S.lastBackup}; migrate(); postDue(); firstRun = false; sortTx(); save(); tab = 'home'; render(); toast(`Loaded ${n} transactions` + (keep.length ? `, kept ${keep.length} of yours` : ''));
 }
 const fileIn = document.getElementById('fileIn');
 fileIn.addEventListener('change', async ()=>{
@@ -432,22 +648,33 @@ function fixBalance(name){
 document.addEventListener('click', e=>{
   const el = e.target.closest('button'); if (!el) return;
   const ds = el.dataset;
-  if (ds.tab){ tab = ds.tab; if (tab!=='activity'){} window.scrollTo(0,0); render(); return; }
+  if (ds.tab){ tab = ds.tab; window.scrollTo(0,0); render(); return; }
   if (el.id==='addBtn'){ openEditor(null); return; }
   if (ds.tx){ openEditor(S.tx.find(t=>t.id===ds.tx)); return; }
-  if (ds.type){ readInputs(); draft.type = ds.type; if (ds.type==='Transfer') draft.cat='Transfer'; else if (!catsFor(ds.type).includes(draft.cat)) draft.cat=''; drawEditor(); return; }
+  if (ds.kind){ draft.kind = ds.kind; draft.cat = ds.kind==='family' ? 'Gift' : ''; draft.person = ''; if (ds.kind==='emi' && !isCard(S.accounts.find(a=>a.name===draft.acct)||{})) draft.acct = (S.accounts.find(isCard)||{}).name || draft.acct; drawEditor(true); return; }
   if (ds.catPick!==undefined){ readInputs(); draft.cat = ds.catPick; drawEditor(); return; }
+  if (ds.personPick!==undefined){ readInputs(); draft.person = ds.personPick; drawEditor(); return; }
   if (ds.acctPick!==undefined){ readInputs(); draft.acct = ds.acctPick; if (draft.to===draft.acct) draft.to=''; drawEditor(); return; }
   if (ds.toPick!==undefined){ readInputs(); draft.to = ds.toPick; drawEditor(); return; }
+  if (ds.emitype){ readInputs(); draft.emiType = ds.emitype; drawEditor(); return; }
+  if (ds.months){ readInputs(); draft.months = +ds.months; const m = document.getElementById('monthsN'); if (m) m.value=''; drawEditor(); return; }
+  if (ds.seg){ trackSeg = ds.seg; renderTrack(); return; }
+  if (ds.gotrack){ trackSeg = ds.gotrack; tab = 'track'; window.scrollTo(0,0); render(); return; }
+  if (ds.person){ openPerson(ds.person); return; }
+  if (ds.adjust){ adjustPerson(ds.adjust); return; }
+  if (ds.plan){ openPlan(ds.plan); return; }
+  if (ds.delplan){ const p = S.plans.find(x=>x.id===ds.delplan); if (p && confirm('Stop this EMI? Instalments already added stay; no new ones will be added.')){ if (p.posted) p.stopped = true; else S.plans = S.plans.filter(x=>x!==p); save(); closeSheet(); render(); toast('EMI stopped'); } return; }
   if (ds.fmonth!==undefined){ filt.month = ds.fmonth; renderActivity(); return; }
   if (ds.fmonthGo){ filt = {q:'',month:ds.fmonthGo,cat:'',acct:''}; tab='activity'; window.scrollTo(0,0); render(); return; }
   if (ds.clear){ filt.cat=''; filt.acct=''; renderActivity(); return; }
   if (ds.cat!==undefined && ds.month){ filt = {q:'',month:ds.month,cat:ds.cat,acct:''}; tab='activity'; window.scrollTo(0,0); render(); return; }
-  if (ds.acct!==undefined && !ds.acctPick){ filt = {q:'',month:'',cat:'',acct:ds.acct}; tab='activity'; window.scrollTo(0,0); render(); return; }
+  if (ds.acct!==undefined){ filt = {q:'',month:'',cat:'',acct:ds.acct}; tab='activity'; window.scrollTo(0,0); render(); return; }
   if (ds.fix){ fixBalance(ds.fix); return; }
   switch (ds.act){
     case 'close': closeSheet(); break;
+    case 'kinds': readInputs(); draft.kind = null; drawEditor(); break;
     case 'savetx': saveDraft(); break;
+    case 'newperson': { const n = addPerson(); if (n){ if (draft && sheet.classList.contains('show') && draft.kind){ readInputs(); draft.person = n; drawEditor(); } else render(); } break; }
     case 'deltx': if (confirm('Delete this transaction?')){ S.tx = S.tx.filter(t=>t.id!==draft.id); save(); closeSheet(); render(); toast('Deleted'); } break;
     case 'backup': doBackup(); break;
     case 'csv': doCsv(); break;
@@ -457,6 +684,7 @@ document.addEventListener('click', e=>{
   }
 });
 
+if (postDue()) toast('EMI instalments added');
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
