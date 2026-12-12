@@ -135,9 +135,10 @@ svg .s1{fill:var(--series-1)}svg .s2{fill:var(--series-2)}svg .selbg{fill:var(--
 <script>
 "use strict";
 const KEY = 'money.v1';
-const APP_VERSION = '5 (12 Dec 2026)';
+const APP_VERSION = '6 (12 Dec 2026)';
 const SPEND_CATS = ["Food and Dining","Groceries","Subscriptions","Work Tools","Bills and Utilities","Petrol and Car","Shopping","Health","Insurance","Entertainment","Travel","Personal Care","Trading","Bank and Card Fees","Gifts Given","Others"];
-const INCOME_CATS = ["Video Editing","Account Work","Gift","Refund","Interest"];
+const WORK_CATS = ["Video Editing","Account Work","Trading Profit","Other Work"];
+const INCOME_CATS = [...WORK_CATS,"Gift","Refund","Interest"];
 // Money that is neither spending nor income: lending, borrowing, savings, moving money between your own accounts.
 const NEUTRAL_CATS = ["Lending","Borrowing","Savings and Investments","Transfer"];
 const DEFAULT_CATS = [...SPEND_CATS, ...INCOME_CATS, ...NEUTRAL_CATS];
@@ -333,6 +334,7 @@ function renderSettings(){
     <div class="card">${S.accounts.map(a=>`<button class="row" style="width:100%;text-align:left" data-fix="${esc(a.name)}">
       <div class="l"><div class="t">${esc(a.name)}</div><div class="s">Tap to correct the balance</div></div><div class="num">${money(balance(a),true)}</div></button>`).join('')}</div>
     <p class="note">If a balance doesn't match your bank app, tap it and enter the real number. Card dues are shown as negative.</p>
+    ${(S.customIncome||[]).length+(S.customSpend||[]).length ? `<h2>Your own categories</h2><div class="card">${[...(S.customIncome||[]).map(c=>[c,'Income']),...(S.customSpend||[]).map(c=>[c,'Spending'])].map(([c,t])=>`<div class="row"><div class="l"><div class="t">${esc(c)}</div><div class="s">${t}</div></div><button class="link" style="color:var(--neg)" data-act="delcat" data-c="${esc(c)}">Remove</button></div>`).join('')}</div>` : ''}
     <h2>About</h2>
     <div class="card"><div class="row"><span>Transactions</span><span class="num mut">${S.tx.length}</span></div>
       <div class="row"><span>App version</span><span class="mut">${APP_VERSION}</span></div>
@@ -398,7 +400,7 @@ scrim.addEventListener('click', closeSheet);
 
 const KINDS = [
   {k:'spend',    t:'Spent',                    s:'Food, shopping, bills…'},
-  {k:'work',     t:'Got paid for work',        s:'Video editing, accounts'},
+  {k:'work',     t:'Earned money',             s:'Work, trading profit, other'},
   {k:'family',   t:'Money from family',        s:'A gift, or paying you back'},
   {k:'otherin',  t:'Refund or interest',       s:'Money back, bank interest'},
   {k:'lend',     t:'Lent or paid for someone', s:'They will pay you back'},
@@ -414,10 +416,19 @@ function kindOf(t){
   if (t.type==='Transfer') return 'transfer';
   if (t.cat==='Lending') return t.type==='Expense' ? 'lend' : 'payback';
   if (t.cat==='Borrowing') return t.type==='Income' ? 'borrow' : 'repay';
-  if (t.type==='Income'){ if (['Video Editing','Account Work'].includes(t.cat)) return 'work'; if (t.person && isFamily(t.person) && ['Gift','Refund'].includes(t.cat)) return 'family'; return 'otherin'; }
+  if (t.type==='Income'){ if (workCats().includes(t.cat)) return 'work'; if (t.person && isFamily(t.person) && ['Gift','Refund'].includes(t.cat)) return 'family'; return 'otherin'; }
   return 'spend';
 }
-const CATS_FOR = {spend: SPEND_CATS, work: ['Video Editing','Account Work'], otherin: ['Refund','Interest','Gift','Transfer']};
+// Your own categories (added with "+ New") sit after the built-in ones.
+const workCats = () => [...WORK_CATS, ...(S.customIncome||[])];
+const spendCats = () => [...SPEND_CATS, ...(S.customSpend||[])];
+function catList(k){ return {spend: spendCats(), work: workCats(), otherin: ['Refund','Interest','Gift','Transfer'], emi: spendCats()}[k]; }
+function addCategory(k){
+  const name = (prompt(k==='work' ? 'Name of the new income category (e.g. YouTube, Tuition)' : 'Name of the new spending category (e.g. Pets, Education)')||'').trim();
+  if (!name) return null; const all = [...DEFAULT_CATS, ...(S.customIncome||[]), ...(S.customSpend||[])];
+  const hit = all.find(c=>c.toLowerCase()===name.toLowerCase()); if (hit) return hit;
+  const key = k==='work' ? 'customIncome' : 'customSpend'; S[key] = [...(S[key]||[]), name]; save(); return name;
+}
 
 let draft = null;
 function openEditor(t){
@@ -472,8 +483,8 @@ function txForm(){
     }
   }
   if (k==='family') f += `<div class="flabel">Is it</div><div class="chips">${chip(d.cat!=='Refund','data-cat-pick','Gift','A gift')}${chip(d.cat==='Refund','data-cat-pick','Refund','Paying me back for something')}</div>`;
-  if (CATS_FOR[k]) f += `<div class="flabel">Category</div><div class="chips">${CATS_FOR[k].map(c=>chip(d.cat===c,'data-cat-pick',c, c==='Gift'?'Gift (not family)':c==='Transfer'?'Passed through':c)).join('')}</div>`;
-  const ph = {spend:'What was it? (e.g. Swiggy)', work:'From whom? (e.g. Fiverr)', family:d.cat==='Refund'?'For what? (e.g. phone)':'Note (optional)', otherin:'From where? (e.g. Amazon)', lend:'What for? (e.g. ads, cash)', payback:'Note (optional)', borrow:'What for? (optional)', repay:'Note (optional)', transfer:'Note (e.g. card bill)'}[k];
+  if (catList(k)) f += `<div class="flabel">${k==='work'?'From':'Category'}</div><div class="chips">${catList(k).map(c=>chip(d.cat===c,'data-cat-pick',c, c==='Gift'?'Gift (not family)':c==='Transfer'?'Passed through':c)).join('')}${k==='spend'||k==='work'?'<button class="chip" data-act="newcat">+ New</button>':''}</div>`;
+  const ph = {spend:'What was it? (e.g. Swiggy)', work:'From whom? (e.g. Fiverr, FundingPips)', family:d.cat==='Refund'?'For what? (e.g. phone)':'Note (optional)', otherin:'From where? (e.g. Amazon)', lend:'What for? (e.g. ads, cash)', payback:'Note (optional)', borrow:'What for? (optional)', repay:'Note (optional)', transfer:'Note (e.g. card bill)'}[k];
   f += `<div class="field" style="margin-top:12px"><input id="desc" placeholder="${ph}" value="${esc(d.desc)}" autocomplete="off"></div>`;
   if (k==='transfer'){
     f += `<div class="flabel">From</div><div class="chips">${acctChips(d.acct,'data-acct-pick')}</div><div class="flabel">To</div><div class="chips">${acctChips(d.to,'data-to-pick',d.acct)}</div>`;
@@ -490,7 +501,7 @@ function emiForm(){
   f += `<div class="flabel">How many months</div><div class="chips">${[3,6,9,12,18,24].map(m=>chip(+d.months===m,'data-months',m,m+' months')).join('')}</div>
     <div class="field" style="margin-top:10px"><input id="monthsN" inputmode="numeric" placeholder="Other number of months" value="${[3,6,9,12,18,24].includes(+d.months)?'':esc(d.months)}"></div>`;
   f += `<div class="field"><input id="fee" inputmode="decimal" placeholder="Processing fee ₹ (if any, e.g. 299)" value="${esc(d.fee)}"></div>`;
-  f += `<div class="flabel">Category</div><div class="chips">${SPEND_CATS.map(c=>chip(d.cat===c,'data-cat-pick',c)).join('')}</div>`;
+  f += `<div class="flabel">Category</div><div class="chips">${spendCats().map(c=>chip(d.cat===c,'data-cat-pick',c)).join('')}<button class="chip" data-act="newcat">+ New</button></div>`;
   f += `<div class="flabel">On which card or account</div><div class="chips">${acctChips(d.acct,'data-acct-pick',null,true)}</div>`;
   f += `<div class="flabel">First instalment on</div><div class="field"><input id="first" type="date" value="${d.first}"></div>`;
   f += `<div class="card pad" id="preview" style="margin-top:12px"></div><button class="btn" data-act="savetx">Save EMI</button>`;
@@ -523,7 +534,7 @@ function saveDraft(){
   else if (k==='lend'||k==='payback') cat = 'Lending';
   else if (k==='borrow'||k==='repay') cat = 'Borrowing';
   else if (k==='family') cat = d.cat==='Refund' ? 'Refund' : 'Gift';
-  else if (!cat || !(CATS_FOR[k]||[]).includes(cat)) return toast('Pick a category');
+  else if (!cat || !(catList(k)||[]).includes(cat)) return toast('Pick a category');
   let desc = d.desc.trim();
   if (!desc && d.person) desc = {family: cat==='Refund'?`${d.person} paid me back`:`${d.person} – gift`, lend:`Lent to ${d.person}`, payback:`${d.person} paid back`, borrow:`Borrowed from ${d.person}`, repay:`Paid back ${d.person}`}[k] || '';
   const t = {id:d.id, date:d.date, desc, cat, type, amt, acct:d.acct, to, person: NEEDS_PERSON.has(k) ? d.person : (d.person||''), tags:d.tags||'', live:d.live, plan:d.plan};
@@ -806,6 +817,8 @@ document.addEventListener('click', e=>{
   if (ds.fix){ fixBalance(ds.fix); return; }
   switch (ds.act){
     case 'close': closeSheet(); break;
+    case 'newcat': { readInputs(); const c = addCategory(draft.kind==='work'?'work':'spend'); if (c){ draft.cat = c; drawEditor(); } break; }
+    case 'delcat': { const c = el.dataset.c; if (confirm(`Remove "${c}" from the list? Transactions already in it keep it.`)){ S.customIncome = (S.customIncome||[]).filter(x=>x!==c); S.customSpend = (S.customSpend||[]).filter(x=>x!==c); save(); render(); } break; }
     case 'instable': ins.table = !ins.table; renderInsights(); break;
     case 'kinds': readInputs(); draft.kind = null; drawEditor(); break;
     case 'savetx': saveDraft(); break;
