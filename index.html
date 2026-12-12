@@ -937,7 +937,7 @@ render();
 if ('serviceWorker' in navigator){
   // When a newer version of the app takes over, reload once to show it.
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if (hadController && !sessionStorage.getItem('reloaded')){ sessionStorage.setItem('reloaded','1'); location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ const last = +sessionStorage.getItem('reloadedAt')||0; if (hadController && Date.now()-last > 15000){ sessionStorage.setItem('reloadedAt', Date.now()); location.reload(); } });  // at most one reload per 15 s, so it can never loop
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r=>{ r.update(); document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) r.update(); }); }).catch(()=>{});
 }
 </script>
