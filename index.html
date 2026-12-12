@@ -102,6 +102,16 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
 .kind{background:var(--card);border-radius:12px;padding:14px 12px;text-align:left;min-height:76px;display:flex;flex-direction:column;gap:4px;box-shadow:var(--shadow)}
 .kind b{font-size:15px;font-weight:600}.kind span{font-size:12.5px;color:var(--muted);line-height:1.3}
 .kind:active{background:var(--accent-soft)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpis .card{padding:12px 14px}.kpis .v{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}.kpis .d{font-size:12.5px;margin-top:2px;min-height:16px}
+:root{--series-1:#257de0;--series-2:#f47230}
+@media (prefers-color-scheme:dark){:root{--series-1:#338ced;--series-2:#e76624}}
+svg .gl{stroke:var(--line);stroke-width:1}svg .ax{fill:var(--muted);font-size:10.5px;font-family:inherit}svg .axsel{fill:var(--text);font-weight:600}
+svg .s1{fill:var(--series-1)}svg .s2{fill:var(--series-2)}svg .selbg{fill:var(--chip)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}.s1b{background:var(--series-1)}.s2b{background:var(--series-2)}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px;color:var(--muted)}
+.dow .dcol{height:80px;display:flex;align-items:flex-end;justify-content:center}.dow .dcol i{display:block;width:60%;max-width:22px;background:var(--series-1);border-radius:4px 4px 0 0}
+.dow span{display:block;margin-top:4px}.dow b{display:block;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
 .hide{display:none!important}
 </style>
 </head>
@@ -112,8 +122,9 @@ h2{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;le
   <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
   <button class="tab" data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Activity</button>
   <button class="fab" id="addBtn" aria-label="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  
+  <button class="tab" data-tab="insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Insights</button>
   <button class="tab" data-tab="track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M16 5.5a3 3 0 0 1 0 5.6M18.5 19c-.3-1.9-1.2-3.3-2.5-4.1"/></svg>Track</button>
-  <button class="tab" data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
 </nav>
 
 <div class="scrim" id="scrim"></div>
@@ -198,7 +209,7 @@ const view = document.getElementById('view');
 
 function render(){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
-  ({home:renderHome, activity:renderActivity, track:renderTrack, settings:renderSettings})[tab]();
+  ({home:renderHome, activity:renderActivity, track:renderTrack, insights:renderInsights, settings:renderSettings})[tab]();
 }
 
 function backupNudge(){
@@ -219,7 +230,8 @@ function renderHome(){
   const T = totals(); const k = monthKey(nowLocal()); const M = monthStats(k);
   const cats = Object.entries(M.byCat).sort((a,b)=>b[1]-a[1]); const max = cats.length ? cats[0][1] : 1;
   view.innerHTML = `
-    <h1>Money</h1><p class="sub">${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</p>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h1>Money</h1><button data-tab="settings" aria-label="Settings" style="padding:10px;margin-right:-10px;color:var(--muted)"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button></div>
+    <p class="sub">${new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</p>
     ${backupNudge()}
     <div class="card">
       <div class="pad"><div class="label">Net worth</div><div class="big">${money(T.net)}</div>${(T.owedToMe||T.iOwe||T.emiLeft)?`<div class="note" style="margin:4px 0 0">Counts ${[T.owedToMe?whole(T.owedToMe)+' owed to you':'',T.iOwe?whole(T.iOwe)+' you owe':'',T.emiLeft?whole(T.emiLeft)+' of EMIs still to pay':''].filter(Boolean).join(', ')}.</div>`:''}</div>
@@ -308,7 +320,7 @@ function monthsHtml(){
 
 function renderSettings(){
   const days = S.lastBackup ? new Date(S.lastBackup).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : 'never';
-  view.innerHTML = `<h1>Settings</h1>
+  view.innerHTML = `<button class="link" data-tab="home" style="margin-top:6px">‹ Home</button><h1 style="margin-top:0">Settings</h1>
     <h2>Backup &amp; sync</h2>
     <div class="card">
       <button class="row" style="width:100%;text-align:left" data-act="backup"><div class="l"><div class="t">Back up all data</div><div class="s">Last backup: ${days}</div></div><span class="mut">›</span></button>
@@ -573,6 +585,123 @@ function openPlan(id){
     <button class="btn del" data-delplan="${p.id}">Stop this EMI (paid off early or cancelled)</button>`);
 }
 
+/* ---------- Insights ---------- */
+let ins = {period:'this', month:null, table:false};
+const PERIODS = [['this','This month'],['last','Last month'],['3m','3 months'],['6m','6 months'],['all','All time']];
+function monthStart(k){ return k+'-01'; }
+function shiftMonth(k, n){ const [y,m]=k.split('-').map(Number); const d=new Date(y, m-1+n, 1); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; }
+function periodRange(key){
+  const cur = monthKey(nowLocal()), first = S.tx.length ? monthKey(S.tx[S.tx.length-1].date) : cur;
+  const span = {this:[cur,cur], last:[shiftMonth(cur,-1),shiftMonth(cur,-1)], '3m':[shiftMonth(cur,-2),cur], '6m':[shiftMonth(cur,-5),cur], all:[first,cur]}[key];
+  const n = (+span[1].slice(0,4)-+span[0].slice(0,4))*12 + (+span[1].slice(5)-+span[0].slice(5)) + 1;
+  return {from: span[0], to: span[1], n, prevFrom: shiftMonth(span[0],-n), prevTo: shiftMonth(span[0],-1)};
+}
+const inRange = (t, a, b) => { const k = monthKey(t.date); return k>=a && k<=b; };
+function stats(a, b, dayMax){
+  const r = {inc:0, out:0, byCat:{}, bySrc:{}, byAcct:{}, byPlace:{}, byDow:[0,0,0,0,0,0,0], lent:0, back:0, fees:0};
+  for (const t of S.tx){ if (!inRange(t,a,b) || (dayMax && +t.date.slice(8,10) > dayMax)) continue;
+    if (t.cat==='Lending'){ if (t.type==='Expense') r.lent += t.amt; else r.back += t.amt; continue; }
+    if (NOT_SPENDING.has(t.cat)) continue;
+    if (t.type==='Income'){ r.inc += t.amt; r.bySrc[t.cat] = (r.bySrc[t.cat]||0) + t.amt; }
+    else if (t.type==='Expense'){ r.out += t.amt; r.byCat[t.cat] = (r.byCat[t.cat]||0) + t.amt; r.byAcct[t.acct] = (r.byAcct[t.acct]||0) + t.amt;
+      if (t.cat==='Bank and Card Fees') r.fees += t.amt;
+      const pl = placeOf(t); if (pl){ const x = r.byPlace[pl.key] || (r.byPlace[pl.key] = {name:pl.name, amt:0, n:0}); x.amt += t.amt; x.n++; }
+      r.byDow[new Date(t.date.slice(0,10)+'T12:00').getDay()] += t.amt; }
+  }
+  return r;
+}
+// Groups "Blinkit – pineapple", "blinkit" and "BLINKIT" as one place.
+function placeOf(t){
+  let s = (t.desc||'').replace(/\(.*?\)/g,'').split(/\s[–—-]\s/)[0].trim(); if (!s) return null;
+  s = s.replace(/^(upi|pos|emi)\s+/i,'').replace(/\s+(pvt|private|india|limited|ltd).*$/i,'').trim();
+  const key = s.toLowerCase().split(/\s+/).slice(0,3).join(' ');
+  return {key, name: s.split(/\s+/).slice(0,3).join(' ').replace(/^./, c=>c.toUpperCase())};
+}
+function delta(now, prev, goodWhenUp){
+  if (!(prev > 0)) return '';
+  const d = (now - prev) / prev * 100; if (Math.abs(d) < 1) return `<span class="mut">same as before</span>`;
+  const up = d > 0, good = up === goodWhenUp;
+  return `<span class="${good?'pos':'neg'}">${up?'▲':'▼'} ${Math.abs(d).toFixed(0)}%</span> <span class="mut">vs before</span>`;
+}
+function rankBars(entries, total, attr){
+  if (!entries.length) return '<div class="empty">Nothing in this period.</div>';
+  const max = entries[0][1];
+  return entries.map(([k,v,sub])=>`<button class="row" style="width:100%;text-align:left;display:block" ${attr?`${attr}="${esc(k)}"`:''}>
+    <div style="display:flex;justify-content:space-between;gap:8px"><span class="t">${esc(k)}</span><span class="num">${whole(v)}${total?` <span class="mut" style="font-size:13px">${(v/total*100).toFixed(0)}%</span>`:''}</span></div>
+    ${sub?`<div class="s">${sub}</div>`:''}<div class="bar"><i style="width:${Math.max(1.5,v/max*100)}%"></i></div></button>`).join('');
+}
+function monthsChart(){
+  const cur = monthKey(nowLocal()), months = [];
+  const first = S.tx.length ? monthKey(S.tx[S.tx.length-1].date) : cur;
+  for (let k = first; k <= cur; k = shiftMonth(k,1)) months.push(k);
+  const data = months.slice(-9).map(k=>{ const s = stats(k,k); return {k, inc:s.inc, out:s.out}; });
+  const sel = ins.month && data.find(d=>d.k===ins.month) ? ins.month : data[data.length-1].k;
+  const max = Math.max(1, ...data.map(d=>Math.max(d.inc,d.out)));
+  const nice = v => { const p = Math.pow(10, Math.floor(Math.log10(v))); return Math.ceil(v/p/ (v/p>5?2:1))*p*(v/p>5?2:1); };
+  const top = nice(max), W = 340, H = 170, L = 38, B = 22, cw = (W-L)/data.length, bw = Math.min(14, cw/2-3);
+  const y = v => H - B - (v/top)*(H-B-8);
+  const grid = [0, top/2, top].map(v=>`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" class="ax">${v>=1000?(v/1000).toFixed(v%1000?1:0)+'k':v}</text>`).join('');
+  const bar = (x, v, cls) => { const h = Math.max(0, H-B-y(v)); if (h<0.5) return ''; const r = Math.min(4, h, bw/2); const yy = y(v);
+    return `<path class="${cls}" d="M${x},${H-B} V${yy+r} Q${x},${yy} ${x+r},${yy} H${x+bw-r} Q${x+bw},${yy} ${x+bw},${yy+r} V${H-B} Z"/>`; };
+  const cols = data.map((d,i)=>{ const x0 = L + i*cw + cw/2 - bw - 1;
+    return `<g>${d.k===sel?`<rect x="${L+i*cw+1}" y="4" width="${cw-2}" height="${H-B-4}" rx="6" class="selbg"/>`:''}${bar(x0,d.inc,'s1')}${bar(x0+bw+2,d.out,'s2')}
+      <text x="${L+i*cw+cw/2}" y="${H-6}" text-anchor="middle" class="ax${d.k===sel?' axsel':''}">${MON[+d.k.slice(5)-1]}</text>
+      <rect x="${L+i*cw}" y="0" width="${cw}" height="${H}" fill="transparent" data-insmonth="${d.k}" style="cursor:pointer"/></g>`; }).join('');
+  const s = data.find(d=>d.k===sel);
+  const table = ins.table ? `<div style="border-top:1px solid var(--line)">${data.slice().reverse().map(d=>`<div class="row"><span>${monthName(d.k)}</span><span class="num" style="font-size:14px"><span class="mut">in</span> ${whole(d.inc)} · <span class="mut">spent</span> ${whole(d.out)} · <b class="${d.inc-d.out<0?'neg':'pos'}">${d.inc-d.out<0?'−':'+'}${whole(Math.abs(d.inc-d.out))}</b></span></div>`).join('')}</div>` : '';
+  return `<div class="card"><div class="pad" style="padding-bottom:6px">
+    <div style="display:flex;gap:14px;font-size:13px;color:var(--muted);margin-bottom:6px"><span><i class="sw s1b"></i>Money in</span><span><i class="sw s2b"></i>Spent</span>
+      <button class="link" style="margin-left:auto;padding:0;font-size:13px" data-act="instable">${ins.table?'Hide table':'Show table'}</button></div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Money in and spent per month">${grid}${cols}</svg>
+    <div class="note" style="margin:2px 0 4px"><b>${monthName(s.k)}</b>: in ${whole(s.inc)} · spent ${whole(s.out)} · <span class="${s.inc-s.out<0?'neg':'pos'}">${s.inc-s.out<0?'over by':'saved'} ${whole(Math.abs(s.inc-s.out))}</span> <span class="mut">(tap a month)</span></div>
+  </div>${table}</div>`;
+}
+function renderInsights(){
+  const P = periodRange(ins.period), A = stats(P.from, P.to), today = new Date().getDate();
+  // Compare like with like: this month so far against the same days of last month, and only with months that have data.
+  const firstData = S.tx.length ? monthKey(S.tx[S.tx.length-1].date) : P.from;
+  const canCompare = ins.period!=='all' && P.prevFrom >= firstData;
+  const B = canCompare ? stats(P.prevFrom, P.prevTo, ins.period==='this' ? today : 0) : {inc:0,out:0,byCat:{}};
+  const cmpText = !canCompare ? (ins.period==='all' ? '' : ' · no earlier data to compare with') : ins.period==='this' ? ` · compared with 1–${today} ${MON[+P.prevFrom.slice(5)-1]}` : ` · compared with the ${P.n>1?P.n+' months':'month'} before`;
+  const saved = A.inc - A.out, rate = A.inc > 0 ? saved/A.inc*100 : null;
+  const days = ins.period==='this' ? new Date().getDate() : P.n*30.4;
+  const cats = Object.entries(A.byCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,v, canCompare && B.byCat[k] ? delta(v, B.byCat[k], false) : '']);
+  const places = Object.values(A.byPlace).sort((a,b)=>b.amt-a.amt).slice(0,10).map(x=>[x.name, x.amt, `${x.n} time${x.n>1?'s':''} · avg ${whole(x.amt/x.n)}`]);
+  const src = Object.entries(A.bySrc).sort((a,b)=>b[1]-a[1]);
+  const accts = Object.entries(A.byAcct).sort((a,b)=>b[1]-a[1]);
+  // Regular costs: each subscription or work tool, averaged per month over the months it was paid.
+  const reg = {}; for (const t of S.tx){ if (t.type!=='Expense' || !['Subscriptions','Work Tools'].includes(t.cat) || !inRange(t,P.from,P.to)) continue;
+    const pl = placeOf(t); if (!pl) continue; const x = reg[pl.key] || (reg[pl.key] = {name:pl.name, amt:0, months:new Set()}); x.amt += t.amt; x.months.add(monthKey(t.date)); }
+  const regList = Object.values(reg).map(x=>[x.name, x.amt/P.n, `paid in ${x.months.size} of ${P.n} month${P.n>1?'s':''}`]).sort((a,b)=>b[1]-a[1]);
+  const regTotal = regList.reduce((a,x)=>a+x[1],0);
+  const dowNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], dowOrder = [1,2,3,4,5,6,0], dmax = Math.max(1,...A.byDow);
+  const run = S.plans.filter(p=>planLeft(p).n>0), emiMonthly = run.reduce((a,p)=>{ const x=schedule(p)[p.posted]; return a + x.principal + x.interest*(1+GST); },0);
+  view.innerHTML = `<h1>Insights</h1>
+    <div class="filters">${PERIODS.map(([k,l])=>`<button class="chip ${ins.period===k?'on':''}" data-insperiod="${k}">${l}</button>`).join('')}</div>
+    <p class="note" style="margin:0 4px 8px">${P.from===P.to?monthName(P.from):`${monthName(P.from)} – ${monthName(P.to)}`}${cmpText}</p>
+    <div class="kpis">
+      <div class="card pad"><div class="label">Money in</div><div class="v pos">${whole(A.inc)}</div><div class="d">${canCompare?delta(A.inc,B.inc,true):''}</div></div>
+      <div class="card pad"><div class="label">Spent</div><div class="v">${whole(A.out)}</div><div class="d">${canCompare?delta(A.out,B.out,false):''}</div></div>
+      <div class="card pad"><div class="label">${saved<0?'Over by':'Saved'}</div><div class="v ${saved<0?'neg':'pos'}">${whole(Math.abs(saved))}</div><div class="d mut">${rate===null?'no income':saved<0?'spent more than came in':rate.toFixed(0)+'% of income'}</div></div>
+      <div class="card pad"><div class="label">Spent per day</div><div class="v">${whole(A.out/Math.max(1,days))}</div><div class="d mut">on average</div></div>
+    </div>
+    <h2>Month by month</h2>${monthsChart()}
+    <h2>Where it went</h2><div class="card">${rankBars(cats, A.out, 'data-inscat')}</div>
+    <h2>Top places</h2><div class="card">${rankBars(places, A.out)}</div>
+    <h2>Regular costs · ${whole(regTotal)} a month</h2><div class="card">${rankBars(regList, 0)}</div>
+    <p class="note">Subscriptions and work tools, averaged per month. Cancel one you don't use to save that much every month.</p>
+    <h2>Money came from</h2><div class="card">${rankBars(src, A.inc)}</div>
+    <h2>Paid from</h2><div class="card">${rankBars(accts, A.out)}</div>
+    <h2>Spending by day of the week</h2><div class="card pad"><div class="dow">${dowOrder.map(i=>`<div><div class="dcol"><i style="height:${Math.max(2,A.byDow[i]/dmax*100)}%"></i></div><span>${dowNames[i]}</span><b>${A.byDow[i]>=1000?(A.byDow[i]/1000).toFixed(1)+'k':Math.round(A.byDow[i])}</b></div>`).join('')}</div></div>
+    <h2>Cost of credit</h2><div class="card">
+      <div class="row"><span>Interest, fees and GST paid</span><span class="num">${whole(A.fees)}</span></div>
+      <div class="row"><span>EMIs running now</span><span class="num">${run.length} · ${whole(emiMonthly)}/month</span></div></div>
+    <h2>Lending</h2><div class="card">
+      <div class="row"><span>You lent or paid for others</span><span class="num">${whole(A.lent)}</span></div>
+      <div class="row"><span>Paid back to you</span><span class="num">${whole(A.back)}</span></div></div>
+    <p class="note">Lending, transfers, savings and family pass-through money are left out of income and spending.</p>`;
+}
+
 /* ---------- import / export ---------- */
 async function shareFile(name, text, type){
   const file = new File([text], name, {type});
@@ -646,6 +775,7 @@ function fixBalance(name){
 
 /* ---------- events ---------- */
 document.addEventListener('click', e=>{
+  const im = e.target.closest('[data-insmonth]'); if (im){ ins.month = im.dataset.insmonth; renderInsights(); return; }
   const el = e.target.closest('button'); if (!el) return;
   const ds = el.dataset;
   if (ds.tab){ tab = ds.tab; window.scrollTo(0,0); render(); return; }
@@ -659,6 +789,8 @@ document.addEventListener('click', e=>{
   if (ds.emitype){ readInputs(); draft.emiType = ds.emitype; drawEditor(); return; }
   if (ds.months){ readInputs(); draft.months = +ds.months; const m = document.getElementById('monthsN'); if (m) m.value=''; drawEditor(); return; }
   if (ds.seg){ trackSeg = ds.seg; renderTrack(); return; }
+  if (ds.insperiod){ ins.period = ds.insperiod; renderInsights(); return; }
+  if (ds.inscat){ const P = periodRange(ins.period); filt = {q:'', month: P.from===P.to ? P.from : '', cat: ds.inscat, acct:''}; tab='activity'; window.scrollTo(0,0); render(); return; }
   if (ds.gotrack){ trackSeg = ds.gotrack; tab = 'track'; window.scrollTo(0,0); render(); return; }
   if (ds.person){ openPerson(ds.person); return; }
   if (ds.adjust){ adjustPerson(ds.adjust); return; }
@@ -672,6 +804,7 @@ document.addEventListener('click', e=>{
   if (ds.fix){ fixBalance(ds.fix); return; }
   switch (ds.act){
     case 'close': closeSheet(); break;
+    case 'instable': ins.table = !ins.table; renderInsights(); break;
     case 'kinds': readInputs(); draft.kind = null; drawEditor(); break;
     case 'savetx': saveDraft(); break;
     case 'newperson': { const n = addPerson(); if (n){ if (draft && sheet.classList.contains('show') && draft.kind){ readInputs(); draft.person = n; drawEditor(); } else render(); } break; }
