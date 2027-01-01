@@ -63,7 +63,7 @@ function home() {
   if (needPots()) return; const s = potState(), t = inr(s.safe.needs + s.safe.wants);
   return page1(`<header class="top day"><p>${dLong(today())}</p>${btn('history', 'History', '', '')}${btn('go', 'Menu', 'menu', '')}</header>`
     + `<section class="big today"><h1>You can spend<span><b style="${fit(t, 108, .6, 130)}">${t}</b> today</span></h1></section>`
-    + `<div class="stack">${box('needs', 'Needs', s.safe.needs < 1 && s.next.needs >= 1 && s.days > 1 ? `From tomorrow, ${inr(s.next.needs)} a day` : 'Groceries, petrol, bills, gym', inr(s.safe.needs), pill('newspend', 'I spent', 'needs', 'I spent on needs'))}${box('wants', 'Wants', s.safe.wants < 1 && s.next.wants >= 1 && s.days > 1 ? `From tomorrow, ${inr(s.next.wants)} a day` : 'Eating out, shopping, movies', inr(s.safe.wants), pill('newspend', 'I spent', 'wants', 'I spent on wants'))}${notices(s)}</div>`, widgetOld() ? `<div class="pair">${quiet('newmoney', 'Money came in')}${quiet('widgetsend', 'Update widget')}</div>` : quiet('newmoney', 'Money came in'), 'home');
+    + `<div class="stack">${box('needs', 'Needs', s.safe.needs < 1 && s.next.needs >= 1 && s.days > 1 ? `From tomorrow, ${inr(s.next.needs)} a day` : 'Groceries, petrol, bills, gym', inr(s.safe.needs), pill('newspend', 'I spent', 'needs', 'I spent on needs'))}${box('wants', 'Wants', s.safe.wants < 1 && s.next.wants >= 1 && s.days > 1 ? `From tomorrow, ${inr(s.next.wants)} a day` : 'Eating out, shopping, movies', inr(s.safe.wants), pill('newspend', 'I spent', 'wants', 'I spent on wants'))}${notices(s)}</div>`, +localStorage.getItem(WIDGET) ? `<div class="pair">${quiet('newmoney', 'Money came in')}${quiet('widgetsend', 'Sync widget')}</div>` : quiet('newmoney', 'Money came in'), 'home');
 }
 
 /* ---------- To pay ---------- */
@@ -237,13 +237,13 @@ function insights() {
 
 /* ---------- iPhone widget ---------- */
 // The widget lives in the free app Scriptable, because iPhone has no widgets for web apps. It gets its amounts through a link that opens Scriptable.
-const WIDGET = KEY + '.widget', widgetOld = () => { const t = +localStorage.getItem(WIDGET); return t > 0 && (S.savedAt || 0) > t; };
+const WIDGET = KEY + '.widget';
 const widgetLink = () => 'scriptable:///run/Money?d=' + encodeURIComponent(JSON.stringify(widgetData()));
 function widgetScreen() {
   if (!S.pots) return needPots(); if (!ui.script) fetch('widget.js').then(r => r.ok ? r.text() : '').then(t => { ui.script = t; }).catch(() => {});
   const s = potState(), b = soonBills(s)[0], t = inr(s.safe.needs + s.safe.wants), step = (n, h, p, x = '') => `<li><b>${h}</b><p>${p}</p>${x}</li>`;
-  return head('iPhone widget') + `<div class="wid" aria-label="How the widget looks"><div><span>You can spend</span><b style="${fit(t, 50, .6, 210)}">${t}</b><span>today</span></div><div class="wt"><p class="needs">Needs<b>${inr(s.safe.needs)}</b></p><p class="wants">Wants<b>${inr(s.safe.wants)}</b></p></div><small>${b ? `<b>${esc(b.t)} ${dueText(b)}, ${inr(b.amt)}</b>` : ''} Updated today</small></div>`
-    + `<ol class="steps">${step(1, 'Get Scriptable', 'It is a free app. iPhone does not allow widgets from web apps, so it shows the widget for you.', '<a class="btn" href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Open App Store</a>')}${step(2, 'Copy the widget', 'In Scriptable, tap +, then paste. Tap the name at the top and change it to Money.', btn('widgetcopy', 'Copy the widget'))}${step(3, 'Send your amounts', 'Tap Update widget below. Scriptable opens and says it is updated.')}${step(4, 'Add it to your Home Screen', 'Hold an empty spot, tap Edit, Add Widget, then Scriptable. Choose the medium size. Then hold the new widget, tap Edit Widget, and choose Money as the script.')}</ol><p class="foot1">After you add spending, tap Update widget on Today. Your amounts stay on this iPhone.</p><div class="grow"></div>` + act('Update widget', 'widgetsend');
+  return head('iPhone widget') + `<div class="wid" aria-label="How the widget looks"><div><span>You can spend</span><b style="${fit(t, 50, .6, 210)}">${t}</b><span>today</span></div><div class="wt"><p class="wn">Needs<i>+</i><b>${inr(s.safe.needs)}</b></p><p class="ww">Wants<i>+</i><b>${inr(s.safe.wants)}</b></p></div><small>${b ? `<b>${esc(b.t)} ${dueText(b)}, ${inr(b.amt)}</b>` : ''} Updated today</small></div>`
+    + `<ol class="steps">${step(1, 'Get Scriptable', 'It is a free app. iPhone does not allow widgets from web apps, so it shows the widget for you.', '<a class="btn" href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Open App Store</a>')}${step(2, 'Copy the widget', 'In Scriptable, tap +, then paste. Tap the name at the top and change it to Money.', btn('widgetcopy', 'Copy the widget'))}${step(3, 'Send your amounts', 'Tap Sync widget below. Scriptable opens and says it is updated.')}${step(4, 'Add it to your Home Screen', 'Hold an empty spot, tap Edit, Add Widget, then Scriptable. Choose the medium size. Then hold the new widget, tap Edit Widget, and choose Money as the script.')}</ol><p class="foot1">To add spending from the widget, tap Needs or Wants on it. Then tap Sync widget on Today, and allow paste if iPhone asks. Your amounts stay on this iPhone.</p><div class="grow"></div>` + act('Sync widget', 'widgetsend');
 }
 
 /* ---------- first start ---------- */
@@ -370,7 +370,12 @@ $('#file').addEventListener('change', async e => { const f = e.target.files[0]; 
 /* ---------- actions ---------- */
 const bankAcct = () => (S.accounts.find(a => a.kind === 'Bank') || S.accounts.find(a => isFree(a) && !isCard(a)) || S.accounts[0]).name;
 const A = {
-  widgetsend: () => { const u = widgetLink(); localStorage.setItem(WIDGET, Date.now()); location.href = u; render(); },
+  // Brings in spending typed on the widget, then sends the new amounts back. Anything else that was copied is ignored.
+  widgetsend: async () => {
+    let text = ''; if (+localStorage.getItem(WIDGET)) try { text = await navigator.clipboard.readText(); } catch (e) {}
+    let n = 0; const was = keepState(); n = takeWidget(text); if (n) { sortTx(); save(); toast(`${n} ${n === 1 ? 'entry' : 'entries'} added from the widget`, () => { use(JSON.parse(was)); save(); render(); }); }
+    localStorage.setItem(WIDGET, Date.now()); render(); location.href = widgetLink();
+  },
   widgetcopy: () => { if (!ui.script) return toast('Not ready yet. Try again in a moment.'); navigator.clipboard.writeText(ui.script).then(() => toast('Copied. Now paste it in Scriptable.'), () => toast('Could not copy. Try again.')); },
   go: v => { const i = v.indexOf('/'); if (v === 'limitplan') ui.p = null; if (v === 'percent') ui.pct = null; if (v === 'backup') ui.file = null; if (i < 0) go(v); else go(v.slice(0, i), v.slice(i + 1)); }, back, undo: () => { const f = undo; undo = null; $('#toast').hidden = true; if (f) f(); }, tab1: v => { $('#toast').hidden = true; done(v); },
   history: () => { ui.act = {q: '', f: 'All', m: mk(today()), c: '', a: '', n: 150, open: false}; go('activity'); }, search: () => { const f = ui.act; f.open = !f.open; if (!f.open) { f.q = ''; f.f = 'All'; } render(); }, calendar: () => { ui.month = ui.day = null; go('calendar'); }, month: v => { ui.month = v; ui.day = null; render(); }, day: v => { ui.month = mk(v); ui.day = v; render(); },

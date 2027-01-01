@@ -1,6 +1,6 @@
 "use strict";
 /* Money app: all calculations. No screens here, so everything can be tested on its own. */
-const KEY = 'money.v20', APP_VERSION = '21 (1 Jan 2027)', GST = 0.18;
+const KEY = 'money.v20', APP_VERSION = '22 (1 Jan 2027)', GST = 0.18;
 const NEUTRAL = new Set(['Lending', 'Borrowing', 'Savings and Investments', 'Transfer']);
 const SOURCES = ['Account Work', 'Video Editing', 'Trading Profit', 'Other Work', 'Gift', 'Interest'];
 const RENAMED = {'Petrol and Car': 'Petrol', 'Gifts and Donation': 'Gifts Given'};
@@ -292,7 +292,18 @@ function soonBills(s) {
 // What Today will show on each of the next days if nothing more is added. Worked out with the app's own rules, one day at a time.
 function widgetData(n = 45) {
   const real = clock, from = today(), days = [], bills = new Map();
-  try { for (let i = 0; i < n; i++) { const d = addDays(from, i); if (i) clock = () => at(d + 'T12:00'); touch(); const s = potState(); days.push([s.safe.needs, s.safe.wants]); for (const b of soonBills(s)) if (!bills.has(b.t + b.due)) bills.set(b.t + b.due, [b.t.slice(0, 24), b.due, b.amt]); } }
+  try { for (let i = 0; i < n; i++) { const d = addDays(from, i); if (i) clock = () => at(d + 'T12:00'); touch(); const s = potState(); days.push([s.safe.needs, s.safe.wants, s.days]); for (const b of soonBills(s)) if (!bills.has(b.t + b.due)) bills.set(b.t + b.due, [b.t.slice(0, 24), b.due, b.amt]); } }
   finally { clock = real; touch(); }
-  return {v: 1, from, days, bills: [...bills.values()].slice(0, 12)};
+  const pay = S.accounts.filter(a => !isSaving(a)).map(a => a.name);
+  return {v: 2, from, days, bills: [...bills.values()].slice(0, 12), cats: {needs: S.cats.needs.slice(0, 8), wants: S.cats.wants.slice(0, 8)}, accts: [...pay.filter(a => a === S.lastAcct), ...pay.filter(a => a !== S.lastAcct)].slice(0, 6), got: (S.seen || []).slice(-60)};
+}
+// Spending typed on the widget arrives as copied text. Returns how many new entries were added. Each one is only ever added once.
+function takeWidget(text) {
+  if (typeof text !== 'string' || !text.startsWith('money-widget:')) return 0; let l; try { l = JSON.parse(text.slice(13)); } catch (e) { return 0; } if (!Array.isArray(l)) return 0;
+  const seen = new Set([...(S.seen || []), ...S.tx.map(t => t.id)]), pay = S.accounts.filter(a => !isSaving(a)), fresh = [];
+  for (const e of l.slice(0, 200)) {
+    if (!e || !/^w[a-z0-9]{6,24}$/.test(e.id) || seen.has(e.id) || !(e.amt > 0 && e.amt < 1e7) || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(e.date) || (e.pot !== 'needs' && e.pot !== 'wants')) continue;
+    const a = pay.find(x => x.name === e.acct) || pay[0]; if (!a) continue; seen.add(e.id); fresh.push({id: e.id, date: e.date, desc: '', cat: String(e.cat || 'Other').slice(0, 24), type: 'Expense', amt: r2(e.amt), acct: a.name, to: '', tags: '', person: '', live: true, made: +clock() + fresh.length, upd: Date.now(), pot: e.pot});
+  }
+  if (fresh.length) { S.tx.push(...fresh); S.seen = [...(S.seen || []), ...fresh.map(t => t.id)].slice(-300); touch(); } return fresh.length;
 }
