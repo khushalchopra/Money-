@@ -1,6 +1,6 @@
 "use strict";
 /* Money app: all calculations. No screens here, so everything can be tested on its own. */
-const KEY = 'money.v20', APP_VERSION = '20 (1 Jan 2027)', GST = 0.18;
+const KEY = 'money.v20', APP_VERSION = '21 (1 Jan 2027)', GST = 0.18;
 const NEUTRAL = new Set(['Lending', 'Borrowing', 'Savings and Investments', 'Transfer']);
 const SOURCES = ['Account Work', 'Video Editing', 'Trading Profit', 'Other Work', 'Gift', 'Interest'];
 const RENAMED = {'Petrol and Car': 'Petrol', 'Gifts and Donation': 'Gifts Given'};
@@ -281,4 +281,18 @@ function readFile(text) {
     tx.push({...(o || {}), id, date, amt, type, desc: col(r, 'description', 'note'), cat: col(r, 'category'), acct: col(r, 'account'), to: col(r, 'to account'), tags: col(r, 'tags'), person: col(r, 'person'), grp: col(r, 'refund to') || (o && o.grp) || undefined, live: inb ? inb === 'yes' : o ? o.live : date > (S.anchor || ''), upd: Date.now()}); });
   const ids = new Set(tx.map(t => t.id)), keep = S.tx.filter(t => !ids.has(t.id)), accounts = S.accounts.slice(); for (const t of tx) for (const n of [t.acct, t.to]) if (n && !accounts.some(a => a.name === n)) accounts.push({name: n, kind: 'Bank', base: 0});
   return {data: {...S, tx: tx.concat(keep), accounts}, info: {file: tx.length, kept: keep.length, twice: 0, total: tx.length + keep.length, accounts: accounts.length}, bad};
+}
+
+/* ---------- iPhone widget ---------- */
+// Bills to show on Today: card bills and fixed bills due within 5 days, oldest first.
+function soonBills(s) {
+  const cards = S.accounts.filter(isCard); return [...cards.map(a => [a, cardBill(a)]).filter(x => x[1] && x[1].days <= 5).map(([a, b]) => ({t: cards.length > 1 ? a.name + ' bill' : 'Card bill', due: b.due, amt: b.amt})),
+    ...s.dues.filter(x => x.kind === 'bill' && daysBetween(today(), x.date) <= 5).map(x => ({t: x.name, due: x.date, amt: x.amt}))].sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+}
+// What Today will show on each of the next days if nothing more is added. Worked out with the app's own rules, one day at a time.
+function widgetData(n = 45) {
+  const real = clock, from = today(), days = [], bills = new Map();
+  try { for (let i = 0; i < n; i++) { const d = addDays(from, i); if (i) clock = () => at(d + 'T12:00'); touch(); const s = potState(); days.push([s.safe.needs, s.safe.wants]); for (const b of soonBills(s)) if (!bills.has(b.t + b.due)) bills.set(b.t + b.due, [b.t.slice(0, 24), b.due, b.amt]); } }
+  finally { clock = real; touch(); }
+  return {v: 1, from, days, bills: [...bills.values()].slice(0, 12)};
 }

@@ -54,7 +54,7 @@ function notices(s) {
   if (s.over > 0) n(`<b>You spent too much.</b> ${s.short > 0 ? 'There is not enough for your bills' : 'Savings and goals are paying for it'}`, inr(s.over), 'tab1', 'topay');
   else if (s.late) n(`<b>No new money yet.</b> Spread over 7 more days`, 'Add', 'newmoney');
   if (Math.abs(s.drift) >= 10) n(s.drift > 0 ? '<b>Not split yet.</b> Tap to split it' : '<b>Missing from your accounts.</b> Tap to correct', inr(Math.abs(s.drift)), 'drift');
-  const soon = [...S.accounts.filter(isCard).map(a => [a, cardBill(a)]).filter(x => x[1] && x[1].days <= 5).map(([a, b]) => ({t: S.accounts.filter(isCard).length > 1 ? a.name + ' bill' : 'Card bill', due: b.due, amt: b.amt})), ...s.dues.filter(x => x.kind === 'bill' && daysBetween(today(), x.date) <= 5).map(x => ({t: x.name, due: x.date, amt: x.amt}))].sort((a, b) => a.due < b.due ? -1 : 1);
+  const soon = soonBills(s);
   if (soon.length) n(`<b>${esc(soon[0].t)}</b> ${dueText(soon[0])}`, inr(soon[0].amt), 'tab1', 'topay');
   const d = S.lastBackup ? Math.floor((clock() - S.lastBackup) / 864e5) : null; if (S.tx.length >= 5 && !out.length && (d === null || d >= 14)) n(`<b>${d === null ? 'No backup yet' : 'Last backup ' + d + ' days ago'}</b>`, 'Back up', 'go', 'backup');
   return out.slice(0, 2).join('');
@@ -63,7 +63,7 @@ function home() {
   if (needPots()) return; const s = potState(), t = inr(s.safe.needs + s.safe.wants);
   return page1(`<header class="top day"><p>${dLong(today())}</p>${btn('history', 'History', '', '')}${btn('go', 'Menu', 'menu', '')}</header>`
     + `<section class="big today"><h1>You can spend<span><b style="${fit(t, 108, .6, 130)}">${t}</b> today</span></h1></section>`
-    + `<div class="stack">${box('needs', 'Needs', s.safe.needs < 1 && s.next.needs >= 1 && s.days > 1 ? `From tomorrow, ${inr(s.next.needs)} a day` : 'Groceries, petrol, bills, gym', inr(s.safe.needs), pill('newspend', 'I spent', 'needs', 'I spent on needs'))}${box('wants', 'Wants', s.safe.wants < 1 && s.next.wants >= 1 && s.days > 1 ? `From tomorrow, ${inr(s.next.wants)} a day` : 'Eating out, shopping, movies', inr(s.safe.wants), pill('newspend', 'I spent', 'wants', 'I spent on wants'))}${notices(s)}</div>`, quiet('newmoney', 'Money came in'), 'home');
+    + `<div class="stack">${box('needs', 'Needs', s.safe.needs < 1 && s.next.needs >= 1 && s.days > 1 ? `From tomorrow, ${inr(s.next.needs)} a day` : 'Groceries, petrol, bills, gym', inr(s.safe.needs), pill('newspend', 'I spent', 'needs', 'I spent on needs'))}${box('wants', 'Wants', s.safe.wants < 1 && s.next.wants >= 1 && s.days > 1 ? `From tomorrow, ${inr(s.next.wants)} a day` : 'Eating out, shopping, movies', inr(s.safe.wants), pill('newspend', 'I spent', 'wants', 'I spent on wants'))}${notices(s)}</div>`, widgetOld() ? `<div class="pair">${quiet('newmoney', 'Money came in')}${quiet('widgetsend', 'Update widget')}</div>` : quiet('newmoney', 'Money came in'), 'home');
 }
 
 /* ---------- To pay ---------- */
@@ -203,7 +203,7 @@ function activity() {
 /* ---------- Menu and its screens ---------- */
 function menu() {
   const l = (t, a, v = '') => `<button type="button" class="mi" data-a="${a}" data-v="${v}">${t}</button>`;
-  return head('Menu', 'Close') + `<div class="stack">${card(l('Credit card', 'go', 'cards') + l('EMIs', 'go', 'emis') + l('Fixed bills', 'go', 'bills'))}${card(l('Bank and cash', 'go', 'accounts') + l('People', 'go', 'people') + l('History', 'history') + l('Calendar', 'calendar') + l('Where it went', 'go', 'insights'))}${card(l('My percentages', 'go', 'percent') + (S.budget ? l('Category limits', 'go', 'limits') : '') + l('Refund or move money', 'newmove') + l('Backup', 'go', 'backup'))}</div><div class="end"></div>`;
+  return head('Menu', 'Close') + `<div class="stack">${card(l('Credit card', 'go', 'cards') + l('EMIs', 'go', 'emis') + l('Fixed bills', 'go', 'bills'))}${card(l('Bank and cash', 'go', 'accounts') + l('People', 'go', 'people') + l('History', 'history') + l('Calendar', 'calendar') + l('Where it went', 'go', 'insights'))}${card(l('My percentages', 'go', 'percent') + (S.budget ? l('Category limits', 'go', 'limits') : '') + l('Refund or move money', 'newmove') + l('iPhone widget', 'go', 'widget') + l('Backup', 'go', 'backup'))}</div><div class="end"></div>`;
 }
 function cards() {
   const l = S.accounts.filter(isCard), tot = r2(-l.reduce((a, x) => a + balance(x), 0));
@@ -233,6 +233,17 @@ function insights() {
   const cur = mk(today()), ks = [0, 1, 2, 3, 4, 5].map(i => shiftMonth(cur, -i)), k = ks.includes(ui.ins) ? ui.ins : cur, s = stats(k), c = {}; for (const t of S.tx) if (mk(t.date) === k && (isSpend(t) || isRefund(t))) { const n = isRefund(t) ? t.grp || 'Other' : t.cat || 'Other'; c[n] = r2((c[n] || 0) + (isRefund(t) ? -t.amt : t.amt)); }
   const ord = o => Object.entries(o).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), cats = ord(c), ln = l => l.length ? l.map(x => `<div class="ln"><span>${esc(x[0])}</span><span class="b">${x[1]}</span></div>`).join('') : '<div class="ln">Nothing here yet.</div>', rep = (t, l) => `<details><summary>${t}${svg('go', 18)}</summary>${ln(l)}</details>`, run = S.plans.filter(p => planLeft(p).n > 0);
   return head('Where it went') + seg('insmonth', ks.map(x => [x, MONTHS[+x.slice(5) - 1].slice(0, 3)]), k, 'Month') + big(cats.length ? 'Most went to' : 'Nothing spent in', cats.length ? esc(cats[0][0]) : monName(k), `${inr(s.out)} spent, ${inr(s.inc)} came in`, 60) + `<div class="stack">${card(cats.map(([n, v]) => line(n, '', inr(v), 'inscat', k + '|' + n)).join(''))}${card(rep('Top places', Object.values(s.place).sort((a, b) => b.amt - a.amt).slice(0, 10).map(p => [`${p.name}, ${p.n} ${p.n === 1 ? 'time' : 'times'}`, inr(p.amt)])) + rep('Regular costs', regular().slice(0, 12).map(p => [`${p.name}, ${p.months} of 6 months`, inr(p.avg) + ' a month'])) + rep('Where money came from', ord(s.bySrc).map(x => [x[0], inr(x[1])])) + rep('Paid from', ord(s.byAcct).map(x => [x[0], inr(x[1])])) + rep('Day of the week', [1, 2, 3, 4, 5, 6, 0].map(i => [DAYS[i], inr(s.dow[i])])) + rep('Cost of credit', [['Interest, fees and GST', inr(s.fees)], ['EMIs each month', inr(run.reduce((a, p) => a + planLeft(p).next.total, 0))]]))}</div><div class="end"></div>`;
+}
+
+/* ---------- iPhone widget ---------- */
+// The widget lives in the free app Scriptable, because iPhone has no widgets for web apps. It gets its amounts through a link that opens Scriptable.
+const WIDGET = KEY + '.widget', widgetOld = () => { const t = +localStorage.getItem(WIDGET); return t > 0 && (S.savedAt || 0) > t; };
+const widgetLink = () => 'scriptable:///run/Money?d=' + encodeURIComponent(JSON.stringify(widgetData()));
+function widgetScreen() {
+  if (!S.pots) return needPots(); if (!ui.script) fetch('widget.js').then(r => r.ok ? r.text() : '').then(t => { ui.script = t; }).catch(() => {});
+  const s = potState(), b = soonBills(s)[0], t = inr(s.safe.needs + s.safe.wants), step = (n, h, p, x = '') => `<li><b>${h}</b><p>${p}</p>${x}</li>`;
+  return head('iPhone widget') + `<div class="wid" aria-label="How the widget looks"><div><span>You can spend</span><b style="${fit(t, 50, .6, 210)}">${t}</b><span>today</span></div><div class="wt"><p class="needs">Needs<b>${inr(s.safe.needs)}</b></p><p class="wants">Wants<b>${inr(s.safe.wants)}</b></p></div><small>${b ? `<b>${esc(b.t)} ${dueText(b)}, ${inr(b.amt)}</b>` : ''} Updated today</small></div>`
+    + `<ol class="steps">${step(1, 'Get Scriptable', 'It is a free app. iPhone does not allow widgets from web apps, so it shows the widget for you.', '<a class="btn" href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noopener">Open App Store</a>')}${step(2, 'Copy the widget', 'In Scriptable, tap +, then paste. Tap the name at the top and change it to Money.', btn('widgetcopy', 'Copy the widget'))}${step(3, 'Send your amounts', 'Tap Update widget below. Scriptable opens and says it is updated.')}${step(4, 'Add it to your Home Screen', 'Hold an empty spot, tap Edit, Add Widget, then Scriptable. Choose the medium size. Then hold the new widget, tap Edit Widget, and choose Money as the script.')}</ol><p class="foot1">After you add spending, tap Update widget on Today. Your amounts stay on this iPhone.</p><div class="grow"></div>` + act('Update widget', 'widgetsend');
 }
 
 /* ---------- first start ---------- */
@@ -359,6 +370,8 @@ $('#file').addEventListener('change', async e => { const f = e.target.files[0]; 
 /* ---------- actions ---------- */
 const bankAcct = () => (S.accounts.find(a => a.kind === 'Bank') || S.accounts.find(a => isFree(a) && !isCard(a)) || S.accounts[0]).name;
 const A = {
+  widgetsend: () => { const u = widgetLink(); localStorage.setItem(WIDGET, Date.now()); location.href = u; render(); },
+  widgetcopy: () => { if (!ui.script) return toast('Not ready yet. Try again in a moment.'); navigator.clipboard.writeText(ui.script).then(() => toast('Copied. Now paste it in Scriptable.'), () => toast('Could not copy. Try again.')); },
   go: v => { const i = v.indexOf('/'); if (v === 'limitplan') ui.p = null; if (v === 'percent') ui.pct = null; if (v === 'backup') ui.file = null; if (i < 0) go(v); else go(v.slice(0, i), v.slice(i + 1)); }, back, undo: () => { const f = undo; undo = null; $('#toast').hidden = true; if (f) f(); }, tab1: v => { $('#toast').hidden = true; done(v); },
   history: () => { ui.act = {q: '', f: 'All', m: mk(today()), c: '', a: '', n: 150, open: false}; go('activity'); }, search: () => { const f = ui.act; f.open = !f.open; if (!f.open) { f.q = ''; f.f = 'All'; } render(); }, calendar: () => { ui.month = ui.day = null; go('calendar'); }, month: v => { ui.month = v; ui.day = null; render(); }, day: v => { ui.month = mk(v); ui.day = v; render(); },
   more: () => { ui.d.more = true; render(); }, key: press, cat: v => { ui.d.cat = v; ui.d.newCat = ''; render(); }, acct: v => { ui.d.acct = v; if (ui.d.to === v && ui.d.type === 'move') ui.d.to = ''; render(); }, to: v => { ui.d.to = v; render(); }, kind: v => { ui.d.kind = v; render(); }, pot: v => { const d = ui.d; d.pot = v; if (d.type === 'spend' && !S.cats[v].includes(d.cat)) d.cat = S.cats[v][0] || 'Other'; render(); },
@@ -387,7 +400,7 @@ const A = {
   emidel: v => { change(() => { S.plans = S.plans.filter(p => p.id !== v); S.tx = S.tx.filter(t => t.plan !== v); }, 'EMI and its payments removed'); done(S.pots ? 'emis' : 'setbills'); },
   backup: async () => { const at0 = Date.now(), copy = {...S, savedAt: at0, lastBackup: at0}; if (await share(`money-backup-${stamp()}.json`, JSON.stringify(copy), 'application/json')) { S.lastBackup = at0; save(); toast('Backup made'); render(); } }, csv: () => share(`money-${stamp()}.csv`, toCsv(), 'text/csv'),
   loadok: () => { const d = ui.file.data; try { localStorage.setItem(KEY + '.before', JSON.stringify(S)); } catch (e) { return toast('Not enough storage to keep a copy first. Nothing was changed.'); } use(d); postDue(); if (!save()) return; ui.file = ui.set = null; done(S.pots ? 'home' : 'setbills'); toast(S.tx.length + ' entries loaded'); }, unload: () => { const d = localStorage.getItem(KEY + '.before'); if (!d) return; use(JSON.parse(d)); localStorage.removeItem(KEY + '.before'); save(); toast('Your data from before is back'); render(); },
-  wipe: () => { if (!ui.wipe) { ui.wipe = true; setTimeout(() => { ui.wipe = false; }, 5000); return render(); } ui.wipe = false; localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.before'); use(blank()); ui.set = null; toast('All data erased'); done('start'); }
+  wipe: () => { if (!ui.wipe) { ui.wipe = true; setTimeout(() => { ui.wipe = false; }, 5000); return render(); } ui.wipe = false; localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.before'); localStorage.removeItem(WIDGET); use(blank()); ui.set = null; toast('All data erased'); done('start'); }
 };
 // "More" means two things: open the details of an entry, or raise a limit.
 A.more = (open => k => { if (page()[0] === 'limitplan') { setP(k, getP(k) + (k === 'pct' ? 5 : 500)); render(); } else open(); })(A.more); delete A.more2;
@@ -399,7 +412,7 @@ document.addEventListener('focusout', e => { const d = e.target.dataset; if (d.p
 const ENTRY = ['spend', 'money', 'move', 'pay'], BUSY = [...ENTRY, 'howlong', 'percent', 'limitplan', 'account', 'emi', 'payoff', 'person', 'first', 'bill', 'goal', 'backup'];
 document.addEventListener('keydown', e => { const p = page()[0]; if (/^(INPUT|SELECT)$/.test(e.target.tagName)) { if (e.key === 'Enter' && e.target.dataset.name) A.addcat(); return; } if (!ENTRY.includes(p) || !ui.d || e.ctrlKey || e.metaKey || e.altKey) return; if (/^[0-9.]$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') { e.preventDefault(); press('Delete'); } else if (e.key === 'Escape') back(); });
 
-const SCREENS = {home, topay, pay, savings, goals, goal: goalForm, spend, money, howlong, percent, activity, menu, cards, emis, bills, bill: billForm, accounts, account, people: peopleScreen, person, insights, calendar, limits, limitplan: plan, move: moveScreen, emi: emiForm, payoff: payoffScreen, backup: backupScreen, start, first, setbills};
+const SCREENS = {home, topay, pay, savings, goals, goal: goalForm, spend, money, howlong, percent, activity, menu, cards, emis, bills, bill: billForm, accounts, account, people: peopleScreen, person, insights, calendar, limits, limitplan: plan, move: moveScreen, emi: emiForm, payoff: payoffScreen, backup: backupScreen, widget: widgetScreen, start, first, setbills};
 function render(fresh) {
   let [p, arg] = page(); if (!SCREENS[p]) p = 'home'; if (ENTRY.includes(p) && (!ui.d || ui.d.type !== p)) return done(p === 'pay' ? 'topay' : 'home'); if (p !== 'limitplan') ui.p = null; if (p !== 'percent') ui.pct = null;
   const f = document.activeElement, id = f && app.contains(f) ? (f.id ? '#' + f.id : ['a', 'v', 'f', 'p', 'q', 'm', 'name'].filter(k => f.dataset[k] !== undefined).map(k => `[data-${k}="${CSS.escape(f.dataset[k])}"]`).join('')) : '', pos = f && /^(text|search)$/.test(f.type) ? f.selectionStart : null, y = scrollY, sx = [...app.querySelectorAll('.seg')].map(s => s.scrollLeft), op = [...app.querySelectorAll('details')].map(d => d.open);
