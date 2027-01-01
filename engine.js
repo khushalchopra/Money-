@@ -1,6 +1,6 @@
 "use strict";
 /* Money app: all calculations. No screens here, so everything can be tested on its own. */
-const KEY = 'money.v20', APP_VERSION = '25 (1 Jan 2027)', GST = 0.18;
+const KEY = 'money.v20', APP_VERSION = '26 (1 Jan 2027)', GST = 0.18;
 const NEUTRAL = new Set(['Lending', 'Borrowing', 'Savings and Investments', 'Transfer']);
 const SOURCES = ['Account Work', 'Video Editing', 'Trading Profit', 'Other Work', 'Gift', 'Interest'];
 const RENAMED = {'Petrol and Car': 'Petrol', 'Gifts and Donation': 'Gifts Given'};
@@ -163,19 +163,22 @@ function suggestPlan() {
 // S.pots holds the percentages and what was there at the start. Every payment carries its own share in t.split, so editing or deleting it always adds up.
 // Bills, EMIs and RDs are not a pot. Until they are paid, they are held back from Needs or Wants (or from Savings, for an RD).
 const POTS = ['needs', 'wants', 'save', 'goals'];
-const POT = {needs: 'Needs', wants: 'Wants', save: 'Savings', goals: 'Goals'};
+// Trading is a fifth share. Only trading payouts fill it, and new accounts, resets and fees come out of it.
+const POTS5 = [...POTS, 'trade'], PAYOUT = 'Trading Profit', TPCT = {needs: 30, wants: 10, save: 30, goals: 10, trade: 20};
+const pctFor = src => !S.pots ? PCT : src === PAYOUT ? S.pots.tpct || TPCT : S.pots.pct;
+const POT = {needs: 'Needs', wants: 'Wants', save: 'Savings', goals: 'Goals', trade: 'Trading'};
 const PCT = {needs: 40, wants: 15, save: 35, goals: 10};
 const isFree = a => !!a && !isSaving(a);
 const freeNow = () => r2(S.accounts.filter(isFree).reduce((v, a) => v + balance(a), 0)); // bank and cash, less what is owed on cards
 const needOrWant = c => /grocer|petrol|bill|health|medic|insur|work tool|fees|gym|rent\b|educat/i.test(c || '') ? 'needs' : 'wants';
 const isEmi = t => !!t.plan || /\bemi\b/.test(t.tags || '');
-const potOf = t => isEmi(t) ? 'needs' : POTS.includes(t.pot) ? t.pot : isSpend(t) ? needOrWant(t.cat) : isRefund(t) ? needOrWant(t.grp) : t.type === 'Transfer' && isSaving(acctOf(t.to)) ? 'save' : 'wants';
+const potOf = t => isEmi(t) ? 'needs' : POTS5.includes(t.pot) ? t.pot : isSpend(t) ? needOrWant(t.cat) : isRefund(t) ? needOrWant(t.grp) : t.type === 'Transfer' && isSaving(acctOf(t.to)) ? 'save' : 'wants';
 const counted = t => !!(S.pots && t.live && t.made > S.pots.made);
 const freeChange = t => (isFree(acctOf(t.acct)) ? (t.type === 'Income' ? t.amt : -t.amt) : 0) + (t.type === 'Transfer' && isFree(acctOf(t.to)) ? t.amt : 0);
 
 // Shares in whole rupees. Savings takes what is left after rounding, or the largest share if Savings is 0%.
 function splitBy(amt, pct) {
-  const o = {}; let rest = r2(amt); for (const p of POTS) { o[p] = Math.round(amt * pct[p] / 100); rest = r2(rest - o[p]); }
+  const o = {}; let rest = r2(amt); for (const p of pct.trade ? POTS5 : POTS) { o[p] = Math.round(amt * pct[p] / 100); rest = r2(rest - o[p]); }
   const to = pct.save ? 'save' : POTS.slice().sort((a, b) => pct[b] - pct[a])[0]; o[to] = r2(o[to] + rest); return o;
 }
 // How often a bill repeats: a number of months (m) or days (d).
@@ -209,24 +212,26 @@ function dueList(to) {
 const sumDue = (l, pot) => r2(l.reduce((a, x) => a + (!pot || x.pot === pot ? x.amt : 0), 0));
 function potState() {
   const P = S.pots; if (!P) return null;
-  const t0 = today(), raw = {...P.base}, list = S.tx.filter(counted), spent = {needs: 0, wants: 0}; let per = {made: P.made, end: P.end};
+  const t0 = today(), raw = {trade: 0, ...P.base}, list = S.tx.filter(counted), spent = {needs: 0, wants: 0}; let per = {made: P.made, end: P.end};
   for (const t of list) if (t.split && t.split.end && t.made > per.made) per = {made: t.made, end: t.split.end};
   for (const t of list) {
-    if (t.split) { for (const p of POTS) raw[p] += t.split[p] || 0; continue; }
-    const v = freeChange(t), p = potOf(t); if (!v) continue; raw[p] += v;
+    if (t.split) { for (const p of POTS5) raw[p] += t.split[p] || 0; continue; }
+    const v = freeChange(t), p = potOf(t); if (!v) continue;
+    if (t.parts) { for (const q of POTS5) { const x = t.parts[q] || 0; raw[q] -= x; if (spent[q] !== undefined && t.made > per.made && t.date.slice(0, 10) === t0) spent[q] += x; } continue; } // one payment from two shares
+    raw[p] += v;
     if (t.made > per.made && t.date.slice(0, 10) === t0 && spent[p] !== undefined && !t.lock && !isEmi(t) && (v < 0 || isRefund(t))) spent[p] -= v;
   }
-  for (const p of POTS) raw[p] = r2(raw[p]);
+  for (const p of POTS5) raw[p] = r2(raw[p]);
   // No new money by the planned day: spread what is left over 7 more days, every day again.
   const n = daysBetween(t0, per.end) + 1, late = n < 1, days = late ? 7 : n, until = late ? addDays(t0, 6) : per.end, dues = dueList(until);
   const left = {...raw}; left.needs = r2(left.needs - sumDue(dues, 'needs')); left.wants = r2(left.wants - sumDue(dues, 'wants')); left.save = r2(left.save - sumDue(dues, 'save'));
   // When one runs out, Wants and then Needs cover it. After that it eats into savings and goals ("over"), and what nothing covers is "short".
-  let miss = 0; for (const p of POTS) if (left[p] < 0) { miss -= left[p]; left[p] = 0; }
+  let miss = 0; for (const p of POTS5) if (left[p] < 0) { miss -= left[p]; left[p] = 0; }
   const take = p => { const v = Math.min(miss, left[p]); left[p] = r2(left[p] - v); miss = r2(miss - v); return v; };
-  take('wants'); take('needs'); const over = r2(miss); take('save'); take('goals');
+  take('wants'); take('needs'); const over = r2(miss); take('save'); take('goals'); take('trade');
   const safe = {}, next = {};
   for (const p of ['needs', 'wants']) { const s = Math.max(0, spent[p]); safe[p] = Math.max(0, Math.floor(Math.min(left[p], (left[p] + s) / days - s) + 1e-6)); next[p] = Math.floor(left[p] / (late ? 7 : Math.max(1, days - 1)) + 1e-6); }
-  return {raw, left, over, short: r2(miss), per, days, late, until, dues, safe, next, spent, drift: r2(freeNow() - P.off - POTS.reduce((a, p) => a + raw[p], 0))};
+  return {raw, left, over, short: r2(miss), per, days, late, until, dues, safe, next, spent, drift: r2(freeNow() - P.off - POTS5.reduce((a, p) => a + raw[p], 0))};
 }
 // The start: what is in bank and cash now, less card dues. "all" splits it four ways, otherwise it is only for spending (an RD that is due is kept first).
 function startPots(pct, end, all) {
@@ -235,6 +240,13 @@ function startPots(pct, end, all) {
   return {v: 2, made: +clock(), end, pct: {...pct}, base, off: r2(free - have), have};
 }
 // Money that is in the accounts but not on the screens (or the other way round) after a balance was corrected.
+// A trading payment that is bigger than the trading money: what is there is used first, and "rest" pays what is missing.
+function tradeParts(amt, have, rest) { const x = r2(Math.max(0, Math.min(amt, have))); return x >= amt ? null : {trade: x, [rest === 'wants' ? 'wants' : 'goals']: r2(amt - x)}; }
+// What came into Trading, what went out, and every entry that changed it.
+function tradeList() {
+  const list = S.tx.filter(t => counted(t) && freeChange(t) && ((t.split && t.split.trade) || potOf(t) === 'trade')).map(t => ({t, v: t.split ? t.split.trade : t.parts ? -(t.parts.trade || 0) : freeChange(t)}));
+  return {list, got: r2(list.reduce((a, x) => a + Math.max(0, x.v), 0)), spent: r2(list.reduce((a, x) => a + Math.max(0, -x.v), 0))};
+}
 function fixDrift() {
   const s = potState(), d = s.drift, b = {...S.pots.base}; if (d > 0) { const x = splitBy(d, S.pots.pct); for (const p of POTS) b[p] = r2(b[p] + x[p]); }
   else { const w = Math.min(-d, s.left.wants); b.wants = r2(b.wants - w); b.needs = r2(b.needs + d + w); } S.pots = {...S.pots, base: b};
