@@ -1,6 +1,6 @@
 "use strict";
 /* Money app: all calculations. No screens here, so everything can be tested on its own. */
-const KEY = 'money.v20', APP_VERSION = '24 (1 Jan 2027)', GST = 0.18;
+const KEY = 'money.v20', APP_VERSION = '25 (1 Jan 2027)', GST = 0.18;
 const NEUTRAL = new Set(['Lending', 'Borrowing', 'Savings and Investments', 'Transfer']);
 const SOURCES = ['Account Work', 'Video Editing', 'Trading Profit', 'Other Work', 'Gift', 'Interest'];
 const RENAMED = {'Petrol and Car': 'Petrol', 'Gifts and Donation': 'Gifts Given'};
@@ -36,7 +36,10 @@ function normal(d) {
   for (const k of ['accounts', 'tx', 'people', 'plans', 'moves', 'bills', 'goals']) o[k] = (Array.isArray(o[k]) ? o[k] : []).map(x => ({...x}));
   o.cards = {...(o.cards || {})}; o.checked = {...(o.checked || {})}; delete o.categories;
   const c0 = blank().cats, c = o.cats || {}; o.cats = {needs: Array.isArray(c.needs) ? [...c.needs] : c0.needs, wants: Array.isArray(c.wants) ? [...c.wants] : c0.wants};
-  for (const b of o.bills) { b.amt = Math.abs(num(b.amt)); b.day = Math.min(31, Math.max(1, Math.round(num(b.day)) || 1)); b.since = /^\d{4}-\d\d-\d\d$/.test(b.since) ? b.since : today(); }
+  for (const b of o.bills) {
+    b.amt = Math.abs(num(b.amt)); b.day = Math.min(31, Math.max(1, Math.round(num(b.day)) || 1)); b.since = /^\d{4}-\d\d-\d\d$/.test(b.since) ? b.since : today();
+    b.every = EVERY[b.every] ? b.every : '1m'; b.from = String(b.from || ''); b.pot = b.pot === 'wants' ? 'wants' : 'needs'; if (!/^\d{4}-\d\d$/.test(b.stop || '')) delete b.stop;
+  }
   for (const g of o.goals) g.price = Math.abs(num(g.price));
   for (const a of o.accounts) a.base = num(a.base);
   for (const t of o.tx) {
@@ -158,7 +161,7 @@ function suggestPlan() {
 
 /* ---------- needs, wants, savings, goals ---------- */
 // S.pots holds the percentages and what was there at the start. Every payment carries its own share in t.split, so editing or deleting it always adds up.
-// Bills, EMIs and RDs are not a pot. Until they are paid, they are held back from Needs (or from Savings, for an RD).
+// Bills, EMIs and RDs are not a pot. Until they are paid, they are held back from Needs or Wants (or from Savings, for an RD).
 const POTS = ['needs', 'wants', 'save', 'goals'];
 const POT = {needs: 'Needs', wants: 'Wants', save: 'Savings', goals: 'Goals'};
 const PCT = {needs: 40, wants: 15, save: 35, goals: 10};
@@ -175,12 +178,30 @@ function splitBy(amt, pct) {
   const o = {}; let rest = r2(amt); for (const p of POTS) { o[p] = Math.round(amt * pct[p] / 100); rest = r2(rest - o[p]); }
   const to = pct.save ? 'save' : POTS.slice().sort((a, b) => pct[b] - pct[a])[0]; o[to] = r2(o[to] + rest); return o;
 }
+// How often a bill repeats: a number of months (m) or days (d).
+const EVERY = {'1m': 'Every month', '28d': 'Every 28 days', '56d': 'Every 56 days', '84d': 'Every 84 days', '3m': 'Every 3 months', '6m': 'Every 6 months', '12m': 'Every year'};
+// The dates of a bill, from its first payment up to a day. "stop" is the first month without a payment.
+function billDates(b, to, all) {
+  const n = parseInt(b.every || '1m'), out = [], m0 = mk(b.since);
+  for (let i = 0; i < 2000; i++) {
+    let d; if (/d$/.test(b.every || '')) d = addDays(b.since, i * n); else { const k = shiftMonth(m0, i * n); d = `${k}-${pad(Math.min(b.day, daysIn(k)))}`; }
+    if (d > to || (!all && b.stop && mk(d) >= b.stop)) break; if (d >= b.since) out.push(d);
+  }
+  return out;
+}
+const paidDates = () => new Set(S.tx.filter(t => t.lock).map(t => t.lock + '|' + t.lockFor));
+// The next payments that are not paid yet, oldest first. Empty when the bill is stopped.
+function billNext(b, count = 1, all = false, paid = paidDates()) { return billDates(b, addMonths(today(), 14 * Math.max(1, count)), all).filter(d => !paid.has(b.id + '|' + d)).slice(0, count); }
+// Starting again leaves out the payments that were skipped while it was stopped.
+function billAgain(b) { const d = billDates({...b, stop: ''}, addMonths(today(), 14)).find(x => x >= today()); delete b.stop; if (d) b.since = d; b.upd = Date.now(); }
+// The last time it was paid: by "I paid it", or an entry that starts with the same name.
+function billLast(b) { const n = b.name.trim().toLowerCase(); return S.tx.find(t => t.lock === b.id || (n.length > 2 && isSpend(t) && (t.desc.toLowerCase() + ' ').startsWith(n + ' '))) || null; }
 // Unpaid fixed payments and EMIs up to a day, oldest first.
 function dueList(to) {
-  const out = [];
-  for (const b of S.bills) for (let k = mk(b.since); k <= mk(to); k = shiftMonth(k, 1)) {
-    const date = `${k}-${pad(Math.min(b.day, daysIn(k)))}`; if (date < b.since || date > to || S.tx.some(t => t.lock === b.id && t.lockFor === date)) continue;
-    const dest = acctOf(b.to); out.push({kind: 'bill', id: b.id, name: b.name, date, amt: b.amt, to: dest ? b.to : '', pot: isSaving(dest) ? 'save' : 'needs'});
+  const out = [], paid = paidDates();
+  for (const b of S.bills) for (const date of billDates(b, to)) {
+    if (paid.has(b.id + '|' + date)) continue; const dest = acctOf(b.to), src = acctOf(b.from);
+    out.push({kind: 'bill', id: b.id, name: b.name, date, amt: b.amt, to: dest ? b.to : '', from: isFree(src) ? b.from : '', pot: isSaving(dest) ? 'save' : b.pot === 'wants' ? 'wants' : 'needs'});
   }
   for (const p of S.plans) { if (p.stopped || p.closed || !isFree(acctOf(p.acct))) continue; for (const x of schedule(p).slice(p.posted || 0)) if (x.date <= to) out.push({kind: 'emi', id: p.id, name: p.item + ' EMI', date: x.date, amt: x.total, to: '', pot: 'needs'}); }
   return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
@@ -198,7 +219,7 @@ function potState() {
   for (const p of POTS) raw[p] = r2(raw[p]);
   // No new money by the planned day: spread what is left over 7 more days, every day again.
   const n = daysBetween(t0, per.end) + 1, late = n < 1, days = late ? 7 : n, until = late ? addDays(t0, 6) : per.end, dues = dueList(until);
-  const left = {...raw}; left.needs = r2(left.needs - sumDue(dues, 'needs')); left.save = r2(left.save - sumDue(dues, 'save'));
+  const left = {...raw}; left.needs = r2(left.needs - sumDue(dues, 'needs')); left.wants = r2(left.wants - sumDue(dues, 'wants')); left.save = r2(left.save - sumDue(dues, 'save'));
   // When one runs out, Wants and then Needs cover it. After that it eats into savings and goals ("over"), and what nothing covers is "short".
   let miss = 0; for (const p of POTS) if (left[p] < 0) { miss -= left[p]; left[p] = 0; }
   const take = p => { const v = Math.min(miss, left[p]); left[p] = r2(left[p] - v); miss = r2(miss - v); return v; };
@@ -271,8 +292,13 @@ function parseDate(s) {
   if (m < 1 || m > 12 || d < 1 || d > daysIn(`${y}-${pad(m)}`) || hh > 23 || mi > 59) return null; return `${y}-${pad(m)}-${pad(d)}T${pad(hh)}:${pad(mi)}`;
 }
 // Reads a file and says what will happen, before anything is changed.
+// A file with only bills: adds the ones this phone does not have, and changes nothing else.
+function addBills(d) {
+  const o = normal(S), key = b => b.name.trim().toLowerCase(), have = new Set(o.bills.flatMap(b => [b.id, key(b)])), add = normal({version: 2, bills: d.bills}).bills.filter(b => b.id && b.name && b.amt > 0 && !have.has(b.id) && !have.has(key(b)));
+  o.bills.push(...add); return {data: o, info: {bills: add.length, had: d.bills.length - add.length, total: o.tx.length}, bad: 0};
+}
 function readFile(text) {
-  if (/^\s*[{[]/.test(text)) { let d; try { d = JSON.parse(text); } catch (e) { throw new Error('This file is damaged and cannot be read.'); } if (!d || !Array.isArray(d.tx)) throw new Error('This file is not a Money backup.'); return {...merge(d, S), bad: 0}; }
+  if (/^\s*[{[]/.test(text)) { let d; try { d = JSON.parse(text); } catch (e) { throw new Error('This file is damaged and cannot be read.'); } if (d && d.add === 'bills' && Array.isArray(d.bills)) return addBills(d); if (!d || !Array.isArray(d.tx)) throw new Error('This file is not a Money backup.'); return {...merge(d, S), bad: 0}; }
   const rows = parseCsv(text), h = (rows.shift() || []).map(x => x.trim().toLowerCase()), col = (r, ...n) => { for (const x of n) { const i = h.indexOf(x); if (i >= 0) return (r[i] || '').trim(); } return ''; };
   if (['date', 'amount', 'type'].some(n => !h.includes(n))) throw new Error('A CSV file needs the columns Date, Amount and Type.');
   const old = new Map(S.tx.map(t => [t.id, t])); let bad = 0; const tx = [];
@@ -295,7 +321,7 @@ function widgetData(n = 45) {
   try { for (let i = 0; i < n; i++) { const d = addDays(from, i); if (i) clock = () => at(d + 'T12:00'); touch(); const s = potState(); days.push([s.safe.needs, s.safe.wants, s.days]); for (const b of soonBills(s)) if (!bills.has(b.t + b.due)) bills.set(b.t + b.due, [b.t.slice(0, 24), b.due, b.amt]); } }
   finally { clock = real; touch(); }
   const pay = S.accounts.filter(a => !isSaving(a)).map(a => a.name);
-  return {v: 2, from, days, bills: [...bills.values()].slice(0, 12), cats: {needs: S.cats.needs.slice(0, 8), wants: S.cats.wants.slice(0, 8)}, accts: [...pay.filter(a => a === S.lastAcct), ...pay.filter(a => a !== S.lastAcct)].slice(0, 6), got: (S.seen || []).slice(-60)};
+  return {v: 2, from, days, bills: [...bills.values()].slice(0, 30), cats: {needs: S.cats.needs.slice(0, 8), wants: S.cats.wants.slice(0, 8)}, accts: [...pay.filter(a => a === S.lastAcct), ...pay.filter(a => a !== S.lastAcct)].slice(0, 6), got: (S.seen || []).slice(-60)};
 }
 // Spending typed on the widget arrives as copied text. Returns how many new entries were added. Each one is only ever added once.
 function takeWidget(text) {

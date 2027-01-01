@@ -69,3 +69,5 @@ button:active:not(:disabled){opacity:.55}.pill,.pri,.rb{transition:transform 160
 /* Shorter phones */
 @media (max-height:760px){.cats button{min-height:60px;gap:3px}.cats.many button{min-height:50px}.cats.many svg{width:18px;height:18px}.by{margin-top:8px}.more{margin:0}.act{padding:10px 20px calc(10px + env(safe-area-inset-bottom))}.act .pri{min-height:50px}.pads{gap:6px}.shares div{min-height:40px}.amt{margin-top:2px}.left{margin-bottom:8px}.stack{margin-top:14px}}
 @media (max-width:359px){.opts.small.four{grid-template-columns:repeat(2,minmax(0,1fr))}.nav button{font-size:12px}.seg button{padding:0 10px}.pay{gap:8px;padding:12px 10px}}
+
+.gap8{height:8px}.line .name{flex:1;min-width:0;min-height:44px;text-align:left}.pay h2 small{white-space:normal;overflow-wrap:anywhere}
