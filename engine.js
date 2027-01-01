@@ -1,6 +1,6 @@
 "use strict";
 /* Money app: all calculations. No screens here, so everything can be tested on its own. */
-const KEY = 'money.v20', APP_VERSION = '22 (1 Jan 2027)', GST = 0.18;
+const KEY = 'money.v20', APP_VERSION = '24 (1 Jan 2027)', GST = 0.18;
 const NEUTRAL = new Set(['Lending', 'Borrowing', 'Savings and Investments', 'Transfer']);
 const SOURCES = ['Account Work', 'Video Editing', 'Trading Profit', 'Other Work', 'Gift', 'Interest'];
 const RENAMED = {'Petrol and Car': 'Petrol', 'Gifts and Donation': 'Gifts Given'};

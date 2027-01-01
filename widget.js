@@ -77,7 +77,7 @@ async function menu() {
   const n = await a.presentAlert(); if (n === 0) await add("needs"); else if (n === 1) await add("wants"); else if (n === 2) await build("medium").presentMedium(); else if (n === 3) { keep(l.slice(0, -1), true); await say("Removed", `${rupees(last.amt)}, ${last.cat}`); }
 }
 async function receive(raw) {
-  let d; try { d = parse(raw); } catch (e) { return say("Not updated", "The amounts could not be read. In Money, open Menu, iPhone widget and copy the widget again."); }
+  let d; try { d = parse(raw); } catch (e) { return say("Not updated", "The amounts could not be read. In Money, open More, iPhone widget and copy the widget again."); }
   files.writeString(path, JSON.stringify(d)); const l = waiting().filter(e => !d.got.includes(e.id)); keep(l); const m = todayOf(d);
   await say(l.length ? "One more step" : "Widget updated", l.length ? `${l.length} to sync. Go back to Money and tap Sync widget once more, then allow paste.` : m ? `You can spend ${rupees(m.all)} today. The widget can take a few minutes to change.` : "Saved.");
 }
