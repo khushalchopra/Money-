@@ -72,3 +72,4 @@ button:active:not(:disabled){opacity:.55}.pill,.pri,.rb{transition:transform 160
 
 .gap8{height:8px}.line .name{flex:1;min-width:0;min-height:44px;text-align:left}.pay h2 small{white-space:normal;overflow-wrap:anywhere}
 .shares.five div{min-height:38px}
+.shares button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;text-align:left;border-top:1px solid var(--line)}.shares u{text-underline-offset:4px}

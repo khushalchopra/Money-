@@ -1,6 +1,6 @@
 "use strict";
 /* Money app: all calculations. No screens here, so everything can be tested on its own. */
-const KEY = 'money.v20', APP_VERSION = '26 (1 Jan 2027)', GST = 0.18;
+const KEY = 'money.v20', APP_VERSION = '27 (1 Jan 2027)', GST = 0.18;
 const NEUTRAL = new Set(['Lending', 'Borrowing', 'Savings and Investments', 'Transfer']);
 const SOURCES = ['Account Work', 'Video Editing', 'Trading Profit', 'Other Work', 'Gift', 'Interest'];
 const RENAMED = {'Petrol and Car': 'Petrol', 'Gifts and Donation': 'Gifts Given'};
@@ -165,7 +165,11 @@ function suggestPlan() {
 const POTS = ['needs', 'wants', 'save', 'goals'];
 // Trading is a fifth share. Only trading payouts fill it, and new accounts, resets and fees come out of it.
 const POTS5 = [...POTS, 'trade'], PAYOUT = 'Trading Profit', TPCT = {needs: 30, wants: 10, save: 30, goals: 10, trade: 20};
-const pctFor = src => !S.pots ? PCT : src === PAYOUT ? S.pots.tpct || TPCT : S.pots.pct;
+// Work income also gives Trading a share. Gifts and other money do not.
+const WORK = ['Account Work', 'Video Editing', 'Other Work'], WPCT = {needs: 40, wants: 10, save: 35, goals: 5, trade: 10};
+const setOf = src => src === PAYOUT ? 't' : WORK.includes(src) ? 'w' : 'o';
+const pctOf = k => !S.pots ? PCT : k === 't' ? S.pots.tpct || TPCT : k === 'w' ? S.pots.wpct || WPCT : S.pots.pct;
+const pctFor = src => pctOf(setOf(src));
 const POT = {needs: 'Needs', wants: 'Wants', save: 'Savings', goals: 'Goals', trade: 'Trading'};
 const PCT = {needs: 40, wants: 15, save: 35, goals: 10};
 const isFree = a => !!a && !isSaving(a);
@@ -240,6 +244,11 @@ function startPots(pct, end, all) {
   return {v: 2, made: +clock(), end, pct: {...pct}, base, off: r2(free - have), have};
 }
 // Money that is in the accounts but not on the screens (or the other way round) after a balance was corrected.
+// An exact amount for Trading, this time only. The other shares divide the rest in their usual sizes.
+function splitExact(amt, pct, ta) {
+  const t = r2(Math.max(0, Math.min(amt, ta))), sum = POTS.reduce((a, p) => a + pct[p], 0), q = {}; for (const p of POTS) q[p] = sum ? pct[p] * 100 / sum : p === 'save' ? 100 : 0;
+  return {...splitBy(r2(amt - t), q), trade: t};
+}
 // A trading payment that is bigger than the trading money: what is there is used first, and "rest" pays what is missing.
 function tradeParts(amt, have, rest) { const x = r2(Math.max(0, Math.min(amt, have))); return x >= amt ? null : {trade: x, [rest === 'wants' ? 'wants' : 'goals']: r2(amt - x)}; }
 // What came into Trading, what went out, and every entry that changed it.
