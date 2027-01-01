@@ -1,4 +1,4 @@
-const CACHE = 'money-v12';
+const CACHE = 'money-v13';
 const FILES = ['./', './index.html', './manifest.webmanifest', './fonts/manrope.woff2', './fonts/bricolage-grotesque.woff2', './icon-180.png', './icon-192.png', './icon-512.png'];
 // Fetch fresh copies on install, skipping the browser's own cache.
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'}))))); self.skipWaiting(); });
